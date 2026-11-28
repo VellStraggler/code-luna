@@ -6,6 +6,8 @@ import { BlockDefinition } from "../bots/parts-and-blocks/BlockDefinition"
 import { PartDefinition } from "../bots/parts-and-blocks/PartDefinition"
 import GameConstants, { BLOCK_RES, Dirs } from "./constants"
 import { xy } from "./XY"
+import type { MainStatsSnapshot } from "../player/MainStats"
+import PythonFunctions, { isProgramSnapshot, type ProgramSnapshot } from "./PythonFunctions"
 
 type Point = { x: number, y: number }
 type BlockReference = { robot: number, block: number }
@@ -18,8 +20,15 @@ type SavedBlock = {
 type SavedRobot = {
     position: Point, direction: number, hasMoved: boolean, proxy: number,
     blocks: SavedBlock[], functions: { name: string, body: string, expanded: boolean }[] | null
+    goal?: Point | null
+    program?: ProgramSnapshot | null
 }
-type Save = { version: typeof GameConstants.persistence.version, robots: SavedRobot[] }
+type Save = {
+    version: typeof GameConstants.persistence.version
+    robots: SavedRobot[]
+    player?: { position: Point }
+    mainStats?: MainStatsSnapshot
+}
 
 const finite = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value)
 const point = (value: any): value is Point => value != null && finite(value.x) && finite(value.y)
@@ -30,10 +39,19 @@ const partType = (name: unknown) => typeof name === "string" &&
 
 function validSave(value: any): value is Save {
     if (!value || value.version !== GameConstants.persistence.version || !Array.isArray(value.robots)) return false
+    const hasPlayer = Object.hasOwn(value, "player")
+    const hasStats = Object.hasOwn(value, "mainStats")
+    if (hasPlayer !== hasStats) return false
+    if (hasPlayer && (!point(value.player?.position) ||
+        !value.mainStats || !finite(value.mainStats.lunestone) || value.mainStats.lunestone < 0 ||
+        !finite(value.mainStats.cosmoriteGas) || value.mainStats.cosmoriteGas < 0 ||
+        !finite(value.mainStats.gasToShip) || value.mainStats.gasToShip < 0)) return false
     return value.robots.every((robot: any) =>
         robot && point(robot.position) && finite(robot.direction) && typeof robot.hasMoved === "boolean" &&
         Array.isArray(robot.blocks) && robot.blocks.length > 0 &&
         Number.isInteger(robot.proxy) && robot.proxy >= 0 && robot.proxy < robot.blocks.length &&
+        (robot.goal === undefined || robot.goal === null || point(robot.goal)) &&
+        (robot.program === undefined || robot.program === null || isProgramSnapshot(robot.program)) &&
         (robot.functions === null || (Array.isArray(robot.functions) && robot.functions.every((fn: any) =>
             fn && typeof fn.name === "string" && typeof fn.body === "string" && typeof fn.expanded === "boolean"))) &&
         robot.blocks.every((block: any) =>
@@ -114,6 +132,7 @@ export default class RobotCache {
                 }
                 robot.proxyGlobalBlock = robot.blocks[saved.proxy]
                 robot.reload()
+                robot.goal = saved.goal ? xy(saved.goal.x, saved.goal.y) : null
                 for (const block of robot.blocks) block.update(false)
                 robot.addEnemyCollider(this.scene.player)
                 this.scene.robots.push(robot)
@@ -125,6 +144,25 @@ export default class RobotCache {
                             restored[data.printedBy.robot].blocks[data.printedBy.block]
                     }
                 }
+                if (saved.program) {
+                    const robot = restored[robotIndex]
+                    const entry = saved.program.entry
+                    robot.program = new PythonFunctions(this.scene, robot)
+                    robot.program.restore(saved.program, message => {
+                        this.scene.cancelAction()
+                        const definition = robot.functions?.find(fn => fn.name === entry)
+                        if (definition && robot.functions) {
+                            definition.error = message
+                            robot.functions = [...robot.functions]
+                        }
+                    })
+                }
+            }
+            if (save.player && save.mainStats) {
+                const { x, y } = save.player.position
+                this.scene.player.setPosition(x, y)
+                this.scene.player.body?.reset(x, y)
+                this.scene.mainStats.restore(save.mainStats)
             }
             return true
         } catch (error) {
@@ -143,11 +181,15 @@ export default class RobotCache {
                 references.set(block, { robot: robotIndex, block: blockIndex })))
             const save: Save = {
                 version: GameConstants.persistence.version,
+                player: { position: { x: this.scene.player.x, y: this.scene.player.y } },
+                mainStats: this.scene.mainStats.snapshot(),
                 robots: robots.map(robot => ({
                     position: { x: robot.position.x, y: robot.position.y },
                     direction: robot.movingDirectionRadians,
                     hasMoved: robot.hasMoved,
                     proxy: Math.max(0, robot.blocks.indexOf(robot.proxyGlobalBlock!)),
+                    goal: robot.goal ? { x: robot.goal.x, y: robot.goal.y } : null,
+                    program: robot.program?.snapshot() ?? null,
                     functions: robot.functions?.map(({ name, body, expanded }) => ({ name, body, expanded })) ?? null,
                     blocks: robot.blocks.map(block => ({
                         type: block.blockType.assetKey,

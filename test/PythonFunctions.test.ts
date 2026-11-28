@@ -3,12 +3,12 @@ import type ModularRobot from "../bots/ModularRobot"
 import type MainScene from "../CodeLuna"
 import PythonFunctions from "../main/PythonFunctions"
 
-function runProgram(hasDish: boolean, source: string) {
+function runProgram(hasDish: boolean, source: string, id = 0) {
     const chat = {
         print: vi.fn(),
         getText: vi.fn(() => "latest chat")
     }
-    const robot = { hasDish: () => hasDish } as unknown as ModularRobot
+    const robot = { id, hasDish: () => hasDish } as unknown as ModularRobot
     const scene = { chat } as unknown as MainScene
     const program = new PythonFunctions(scene, robot)
     let error: string | undefined
@@ -26,6 +26,21 @@ describe("robot chat commands", () => {
         const read = runProgram(false, "getChatText()")
         expect(read.error).toContain("receiving dish")
         expect(read.chat.getText).not.toHaveBeenCalled()
+    })
+
+    describe("robot ID", () => {
+        it("returns the current robot's numeric ID for use in expressions and chat", () => {
+            const result = runProgram(true, "id = getId()\nif id == 42:\n    print(id)", 42)
+            expect(result.error).toBeUndefined()
+            expect(result.chat.print).toHaveBeenCalledWith("42")
+            expect(runProgram(true, "print(getId())", 7).chat.print).toHaveBeenCalledWith("7")
+        })
+
+        it("allows reading the ID without a dish and rejects arguments", () => {
+            expect(runProgram(false, "id = getId()", 42).error).toBeUndefined()
+            expect(runProgram(false, "print(getId())", 42).error).toContain("receiving dish")
+            expect(runProgram(true, "getId(1)", 42).error).toContain("getId")
+        })
     })
 
     it("allows reading and writing with a receiving dish", () => {

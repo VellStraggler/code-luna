@@ -7,27 +7,27 @@ import Player from "./player/Player"
 import PlayerBase from "./player/PlayerBase"
 import GUI from "./gui/gui"
 import HPImage from './main/HPImage'
-import GameConstants, { BASIC_ASSET_NAMES, WINDOW, BLOCK_RES, LASER_TEST_MS, FRAME_TIME_MS, BASE_POS, GAME_SPEED, REFINEMENT_RATE_MS, MINING_RATE_MS, GAS_MINE_RATE, STONE_MINE_RATE, COSMORITE_ORE, TWO_FRAME_ASSETS, F1, F0, BLOCK_NAMES } from './main/constants'
+import GameConstants, { WINDOW, LASER_TEST_MS, FRAME_TIME_MS, BASE_POS, GAME_SPEED, MINING_RATE_MS, GAS_MINE_RATE, STONE_MINE_RATE, COSMORITE_ORE, BLOCK_DEPTH } from './main/constants'
 import IGameFighter from './bots/contracts/IGameFighter'
 import { XY, xy } from './main/XY'
 import LaserShot from './bots/LaserShot'
 import Controls from './player/Controls'
 import ModularRobots from './bots/ModularRobots'
-import GameGeometry from './main/GameGeometry'
 import ModularRobot from './bots/ModularRobot'
-import { BlockDefinition } from './bots/parts-and-blocks/BlockDefinition'
-import ModularBlock from './bots/parts-and-blocks/ModularBlock'
 import RobotCache from './main/RobotCache'
 import PublicChat from './main/PublicChat'
 import ResourceDrop from './main/ResourceDrop'
-import { PLACE_SOUND_KEYS } from './main/gameRules'
 import MyColors from './main/MyColors'
+import { audioAssetUrl, loadAssets } from './main/AssetLoader'
+import { summonFactoryBlock, weldAtPointer } from './main/RobotInteractions'
+import { createGroundRocks, damagePlayerOnGroundRocks } from './main/GroundRocks'
 
 document.body.style.backgroundColor = MyColors.toCssHex(MyColors.black)
 
 export default class MainScene extends Phaser.Scene {
     player!: Player
     private ground!: Phaser.GameObjects.TileSprite
+    private groundRocks!: Phaser.Physics.Arcade.StaticGroup
     robots!: ModularRobots
     lasers: LaserShot[] = []
     playerBase!: PlayerBase
@@ -39,6 +39,7 @@ export default class MainScene extends Phaser.Scene {
     GUI!: GUI
     uiCamera!: Phaser.Cameras.Scene2D.Camera
     worldLayer!: Phaser.GameObjects.Layer
+    robotVisualLayer!: Phaser.GameObjects.Layer
     private playerCollisionBodies = new Map<Phaser.Physics.Arcade.Body, boolean>()
 
     private controls!: Controls
@@ -61,31 +62,9 @@ export default class MainScene extends Phaser.Scene {
     }
 
     preload() {
-        const prefix = `${import.meta.env.BASE_URL}assets/`
-        const suffix = '.png'
-        BASIC_ASSET_NAMES.forEach(asset => {
-            this.load.image(asset, (prefix + asset + suffix))
-        });
-        BLOCK_NAMES.forEach(asset => {
-            this.load.image(asset, (prefix + "block/" + asset + suffix))
-        });
-        TWO_FRAME_ASSETS.forEach(asset => {
-            this.load.image(asset + F0, (prefix + asset + F0 + suffix))
-            this.load.image(asset + F1, (prefix + asset + F1 + suffix))
-        })
-        
-        let audioPre = prefix + "audio/"
-        this.load.audio("laser", audioPre + "laser.mp3")
-        this.load.audio("pain", audioPre + "pain.mp3")
-        this.load.audio("drilling", audioPre + "drilling.wav", {
-            loop: true,
-            volume: GameConstants.audio.drillingVolume
-        })
-        this.load.audio("weld", audioPre + "weld.mp3")
-        this.load.audio("cancelled", audioPre + "cancelled.mp3")
-        this.load.audio("walking", prefix + "walking.mp3")
-        for (const key of PLACE_SOUND_KEYS) this.load.audio(key, audioPre + "place.mp3")
-        this.painSound = new Audio(prefix + "audio/pain.mp3")
+        const baseUrl = import.meta.env.BASE_URL
+        loadAssets(this.load, baseUrl)
+        this.painSound = new Audio(audioAssetUrl(baseUrl, "pain"))
     }
     
     create() {
@@ -94,7 +73,10 @@ export default class MainScene extends Phaser.Scene {
             volume: GameConstants.audio.drillingVolume
         })
         this.walkSound = this.sound.add("walking", { loop: true })
-        this.robotMoveSound = this.sound.add("robotMove")
+        this.robotMoveSound = this.sound.add("robotMove", {
+            loop: true,
+            volume: GameConstants.audio.robotMoveVolume
+        })
         this.input.setTopOnly(true)
         /// CAMERA ///
         const camera = this.cameras.main
@@ -126,6 +108,8 @@ export default class MainScene extends Phaser.Scene {
         this.uiCamera.ignore(this.physics.world.debugGraphic) // no hitboxes double-rendered
         this.worldLayer = this.add.layer()
         this.uiCamera.ignore(this.worldLayer)
+        this.robotVisualLayer = this.add.layer().setDepth(BLOCK_DEPTH + 1)
+        this.addWorldObject(this.robotVisualLayer)
         this.physics.world.on(Phaser.Physics.Arcade.Events.WORLD_STEP, () => {
             for (const [body, immovable] of this.playerCollisionBodies) body.setImmovable(immovable)
             this.playerCollisionBodies.clear()
@@ -143,6 +127,7 @@ export default class MainScene extends Phaser.Scene {
         this.createGround()
 
         this.createPlayer()
+        this.groundRocks = createGroundRocks(this, this.ground)
 
         this.createBase(BASE_POS.x, BASE_POS.y)
 
@@ -163,6 +148,7 @@ export default class MainScene extends Phaser.Scene {
         window.addEventListener("pagehide", saveRobots)
         document.addEventListener("visibilitychange", saveWhenHidden)
         this.events.once("shutdown", () => {
+            this.robotMoveSound.stop()
             saveRobots()
             window.removeEventListener("pagehide", saveRobots)
             document.removeEventListener("visibilitychange", saveWhenHidden)
@@ -241,29 +227,40 @@ export default class MainScene extends Phaser.Scene {
         this.playerBase = new PlayerBase(this, x, y)
     }
     
-    update(_time: number, delta: number) {
-        if(_time > this.prevShotTime + LASER_TEST_MS) {
-            this.prevShotTime = _time
+    update(time: number, delta: number) {
+        if(time > this.prevShotTime + LASER_TEST_MS) {
+            this.prevShotTime = time
         }
 
-        if(_time > this.prevFrameTime + FRAME_TIME_MS) {
+        if(time > this.prevFrameTime + FRAME_TIME_MS) {
             this.animateScene = true
-            this.prevFrameTime = _time
+            this.prevFrameTime = time
         }
         
-        this.controls.updateMovement(GAME_SPEED)
-
+        const playerWalking = this.controls.updateMovement(GAME_SPEED)
+        damagePlayerOnGroundRocks(this, this.groundRocks, playerWalking, delta)
         if (this.controls.spaceJustDown()) {
             this.debug_shootAllLasers()
         }
 
+        this.updateLasers(delta)
+        this.updateMiningSites(delta)
+        this.updateBaseGUI()
+        this.GUI.update()
+        this.mainStats.deltaDrainGas(delta)
+        this.updateResourceDrops(delta)
+        this.updateRobots(time, delta)
+        this.animateScene = false
+    }
+
+    private updateLasers(delta: number) {
         for (const laser of this.lasers) {
             laser.update(delta)
         }
-        // remove dead bolts!
         this.lasers = this.lasers.filter(laser => !laser.dead)
+    }
 
-        /// MINING ///
+    private updateMiningSites(delta: number) {
         for (const site of this.mineSites) {
             if (!site.isOverlapped) continue
             if (site.isDead()) {
@@ -277,36 +274,38 @@ export default class MainScene extends Phaser.Scene {
             }
             site.isOverlapped = false
         }
+    }
 
-        /// BASE GUI ///
+    private updateBaseGUI() {
         if(this.playerBase.isOverlapped) {
             this.GUI.toggleBaseGUI(true)
             this.player.setVisible(!this.GUI.baseGUI.isVisible)
-
             this.playerBase.isOverlapped = false
         } else {
             this.GUI.toggleBaseGUI(false)
             this.player.setVisible(true)
         }
-        this.GUI.update()
+    }
 
-        this.mainStats.deltaDrainGas(delta)
+    private updateResourceDrops(delta: number) {
         this.resourceDrops.splice(0, this.resourceDrops.length, ...this.resourceDrops.filter(drop =>
             drop.update(delta, this.player, (texture, amount) => {
                 if (texture === "icon-cosmorite") this.mainStats.incCosmorite(amount)
                 else this.mainStats.incLunestone(amount)
             })
         ))
+    }
 
-        /// ROBOT POSITIONS ///
-        for(const robotI of this.robots) {
-            robotI.update(delta)
-            robotI.aim(this.player.getPosition())
+    private updateRobots(time: number, delta: number) {
+        for(const robot of this.robots) {
+            robot.update(delta)
+            robot.aim(this.player.getPosition())
         }
         this.robots.connectWeldingBlocks()
         this.robots.connectFreshBlocks()
-        if (_time - this.lastRobotSave >= GameConstants.game.robotSaveIntervalMs) {
-            this.lastRobotSave = _time
+        this.robots.updateMovementSound()
+        if (time - this.lastRobotSave >= GameConstants.game.robotSaveIntervalMs) {
+            this.lastRobotSave = time
             this.robotCache.save()
         }
 
@@ -316,8 +315,6 @@ export default class MainScene extends Phaser.Scene {
         } else if (!isAnyRobotDrilling && this.drillSound.isPlaying) {
             this.drillSound.stop()
         }
-
-        this.animateScene = false
     }
 
     public async debug_shootAllLasers() {
@@ -354,61 +351,11 @@ export default class MainScene extends Phaser.Scene {
     }
 
     public async weldAtMousePosition(sourceImage: HPImage, pointer: Phaser.Input.Pointer) {
-        // ensure they are both close enough to position
-        console.log(sourceImage.getPosition() + " as player, clicked at: " + pointer.worldX + ", " + pointer.worldY)
-        const distanceFromPlayer = GameGeometry.distanceFromPointer(sourceImage, pointer)
-        if (distanceFromPlayer > BLOCK_RES * 6) {
-            this.cancelAction()
-            return
-        }
-        // find 2 nearest robots and the nearest blocks within them
-        let nearestBlocks: ModularBlock[] = []
-        for (const robot of this.robots) {
-            let nearestBlock: ModularBlock | null = null
-            let nearestDistance = BLOCK_RES * 2
-            for (const block of robot.blocks) {
-                const distanceToClick = GameGeometry.distanceBetween(
-                    block.image.getPosition(), xy(pointer.worldX, pointer.worldY)
-                )
-                if (distanceToClick < nearestDistance) {
-                    nearestBlock = block
-                    nearestDistance = distanceToClick
-                }
-            }
-            if (nearestBlock) nearestBlocks.push(nearestBlock)
-        }
-        const clickPosition = xy(pointer.worldX, pointer.worldY)
-        nearestBlocks.sort((a, b) =>
-            GameGeometry.distanceBetween(a.image.getPosition(), clickPosition)
-                - GameGeometry.distanceBetween(b.image.getPosition(), clickPosition))
-        // Weld nearby robots, or repair a directly clicked block on a lone robot.
-        if (nearestBlocks.length >= 2) {
-            let blockA = nearestBlocks[0]
-            let blockB = nearestBlocks[1]
-            if (!blockA.connectRobotAt(blockB)) this.cancelAction()
-        } else if (nearestBlocks.length == 1) {
-            const block = nearestBlocks[0]
-            if (block.hp < block.maxHP && block.image.getBounds().contains(clickPosition.x, clickPosition.y)) {
-                block.resetHP()
-                this.sound.play("weld")
-            } else this.cancelAction()
-        } else this.cancelAction()
+        weldAtPointer(this, sourceImage, pointer)
     }
 
     public debug_summonBlock(sourceImage: HPImage, pointer: Phaser.Input.Pointer) {
-        const distanceFromPlayer = GameGeometry.distanceFromPointer(sourceImage, pointer)
-        if (distanceFromPlayer > BLOCK_RES * 6) {
-            this.cancelAction()
-            return
-        }
-        if (this.mainStats.getLunestone() >= 1) {
-            this.mainStats.incLunestone(-1)
-            const x = Math.round(pointer.worldX/BLOCK_RES) * BLOCK_RES
-            const y = Math.round(pointer.worldY/BLOCK_RES) * BLOCK_RES
-            this.robots.push(ModularRobot.create(this, x, y, BlockDefinition.factory)
-                .addEnemyCollider(this.player))
-            this.sound.play("place")
-        } else this.cancelAction()
+        summonFactoryBlock(this, sourceImage, pointer)
     }
     public debug_summonRobot() {
         let newRobot = this.robots.get(0).deepCopy(200,200)

@@ -41,10 +41,16 @@ function printParts(parts: PartDefinition[], partLimit = 4) {
         robots: { push: vi.fn(), connectFreshBlocks: vi.fn() },
         sound: { play: vi.fn() }
     }
-    return { result: factory.print(), block }
+    return { result: factory.print(), block, sound: factory.scene.sound }
 }
 
 describe("factory part layout", () => {
+    it("plays the print sound after printing", () => {
+        const { result, sound } = printParts([])
+        expect(result).toBe(PrintStrings.success)
+        expect(sound.play).toHaveBeenCalledWith("print")
+    })
+
     it.each([
         [PartDefinition.partDrill, PartDefinition.partCpu],
         [PartDefinition.partCpu, PartDefinition.partDrill]

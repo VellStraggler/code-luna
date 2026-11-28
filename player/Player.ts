@@ -73,7 +73,7 @@ export default class Player extends HPImage {
         } else {
             this.scene.player.playerState = newState
             if (newState !== PlayerState.holdingNothing && newState !== PlayerState.holdingHandbook) {
-                this.scene.sound.play("equip")
+                this.scene.sound.play("select")
             }
             return true
         }

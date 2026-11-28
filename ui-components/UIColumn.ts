@@ -192,7 +192,7 @@ export default class UIColumn implements UIComponent {
         return this
     }
 
-    public addIconButton(iconName: string, fun: () => boolean, closeMonitor = true, onDeselect?: () => void) {
+    public addIconButton(iconName: string, onSelect: () => boolean, closeMonitor = true, onDeselect?: () => void) {
         const button = new UIIconButton(
                 this.scene, 
                 this.x, 
@@ -200,18 +200,17 @@ export default class UIColumn implements UIComponent {
                 iconName, 
                 () => {
                     if (closeMonitor) this.scene.GUI.selectTool()
-                    fun()
+                    onSelect()
                 },
-                () => this.deselectButtons(), this.iconButtons.length + 1, onDeselect)
+                playSound => this.deselectButtons(playSound), this.iconButtons.length + 1, onDeselect)
         this.iconButtons.push(button)
         this.components.push(button)
         this.latestY += TOOLBOX_WIDTH + TOOLBOX_SPACING
         return this
     }
 
-    public deselectButtons() {
-        const wasEquipped = this.scene.player.playerState !== PlayerState.holdingNothing
-        if (wasEquipped) this.scene.sound.play("unequip")
+    public deselectButtons(playSound = true) {
+        if (playSound && this.iconButtons.some(button => button.selected)) this.scene.sound.play("deselect")
         this.scene.player.playerState = PlayerState.holdingNothing
         for (const button of this.iconButtons) button.deselect()
     }

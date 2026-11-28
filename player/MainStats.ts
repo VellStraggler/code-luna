@@ -1,5 +1,11 @@
 import MainScene from "../CodeLuna";
 
+export type MainStatsSnapshot = {
+    lunestone: number
+    cosmoriteGas: number
+    gasToShip: number
+}
+
 export default class MainStats {
     private lunestone: number;
     private cosmoriteGas: number;
@@ -31,6 +37,20 @@ export default class MainStats {
     }
     getCosmorite() {
         return this.cosmoriteGas;
+    }
+
+    snapshot(): MainStatsSnapshot {
+        return {
+            lunestone: this.lunestone,
+            cosmoriteGas: this.cosmoriteGas,
+            gasToShip: this.gasToShip
+        }
+    }
+
+    restore(snapshot: MainStatsSnapshot) {
+        this.lunestone = snapshot.lunestone
+        this.cosmoriteGas = snapshot.cosmoriteGas
+        this.gasToShip = snapshot.gasToShip
     }
 
     incGas(amount: number) {

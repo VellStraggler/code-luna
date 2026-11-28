@@ -95,7 +95,7 @@ export default class Controls {
             this.player.setVelocity(0, 0)
             if (this.wasMoving) this.scene.walkSound.stop()
             this.wasMoving = false
-            return
+            return false
         }
 
         let goX = 0
@@ -131,6 +131,7 @@ export default class Controls {
         if (moving && !this.wasMoving) this.scene.walkSound.play()
         else if (!moving && this.wasMoving) this.scene.walkSound.stop()
         this.wasMoving = moving
+        return moving
     }
 
 }

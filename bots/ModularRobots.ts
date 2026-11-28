@@ -54,6 +54,13 @@ export default class ModularRobots {
         this.registerBlocks(newRobot)
     }
 
+    updateMovementSound() {
+        const sound = this.scene.robotMoveSound
+        const driving = this.robots.some(robot => robot.isDriving)
+        if (driving && !sound.isPlaying) sound.play()
+        else if (!driving && sound.isPlaying) sound.stop()
+    }
+
     connectWeldingBlocks(target?: ModularRobot) {
         let welded = false
         for (const robot of target ? [target] : [...this.robots]) {

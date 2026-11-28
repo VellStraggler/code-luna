@@ -21,6 +21,7 @@ import {
     metersToPixels,
     proxyRelativePosition
 } from "../main/gameRules";
+import { copyRobotFunctions, mergeRobotFunctions } from "../main/RobotFunctions";
 
 /**
  * Holds larger robot data, such as the supposed source block,
@@ -30,7 +31,6 @@ export default class ModularRobot implements IGameFighter{
     scene: MainScene
     readonly id: number;
     public position: XY
-    private lastPos = xy()
     public proxyGlobalBlock: ModularBlock | null = null
     public blocks: ModularBlock[] = []
     public parts: ModularPart[] = []
@@ -48,7 +48,6 @@ export default class ModularRobot implements IGameFighter{
     public functions: RobotFunction[] | null = null
 
     private timeIdle = 0
-    private wasDriving = false
     private lastIdlePosition: XY | null = null
     private lastIdleBody: Phaser.Physics.Arcade.Body | null = null
     private movementIdleSampleElapsedMs = 0
@@ -95,7 +94,6 @@ export default class ModularRobot implements IGameFighter{
         this.scene = scene
         this.id = generateId();
         this.position = position
-        this.lastPos = position
     }
 
     static create(scene: MainScene, x: number, y: number, blocktype: BlockDefinition = BlockDefinition.sleek) {
@@ -115,6 +113,9 @@ export default class ModularRobot implements IGameFighter{
         let newRobot = new this(scene, xy(anchor.image.x, anchor.image.y))
         newRobot.movingDirectionRadians = anchor.robot.movingDirectionRadians
         newRobot.hasMoved = anchor.robot.hasMoved
+        if (blocks.some(block => block.modularParts.some(part => part.assetKey === PART_CPU_NAME))) {
+            newRobot.functions = copyRobotFunctions(anchor.robot.functions)
+        }
         for (const block of blocks) {
             block.localPos = block.localPos.subtract(offset)
             newRobot.addBlock(block)
@@ -153,6 +154,7 @@ export default class ModularRobot implements IGameFighter{
     public absorb(robot: ModularRobot, offset: XY) {
         if (robot === this) return this
 
+        this.functions = mergeRobotFunctions(this.functions, robot.functions)
         const blocks = robot.blocks
         robot.blocks = []
         robot.destroy()
@@ -235,6 +237,10 @@ export default class ModularRobot implements IGameFighter{
             }
         }
         this.reload()
+        if (!this.hasCpu()) {
+            this.program?.cancel()
+            this.functions = null
+        }
     }
 
     private setStoredResource(resource: "storedCosmorite" | "storedLunestone", total: number) {
@@ -522,9 +528,6 @@ export default class ModularRobot implements IGameFighter{
 
     public update(delta: number) {
         if (this.recycleEnclosedWelders()) this.reload()
-        this.lastPos = xy(this.getPosition().x, this.getPosition().y)
-
-
         if(this.proxyGlobalBlock != null) {
             if(this.proxyGlobalBlock.image.body == undefined) {
                 this.stopDrilling()
@@ -538,10 +541,6 @@ export default class ModularRobot implements IGameFighter{
         this.program?.update(delta)
         if (this.blocks.length === 0) return
         this.syncBlockPositions()
-        if (this.lastPos.x != this.position.x || this.lastPos.y != this.position.y) {
-            this.movingDirectionRadians = Phaser.Math.Angle.Between(this.lastPos.x, this.lastPos.y, this.position.x, this.position.y)
-            this.hasMoved = true
-        }
         for (const block of this.blocks) {
             block.update(this.scene.animateScene)
         }
@@ -558,10 +557,15 @@ export default class ModularRobot implements IGameFighter{
         if (!proxy?.image.body) return
 
         const proxyPosition = { x: proxy.image.x, y: proxy.image.y }
-        this.position = xy(
+        const position = xy(
             proxyPosition.x - proxy.localPos.x,
             proxyPosition.y - proxy.localPos.y
         )
+        if (position.x !== this.position.x || position.y !== this.position.y) {
+            this.movingDirectionRadians = Phaser.Math.Angle.Between(this.position.x, this.position.y, position.x, position.y)
+            this.hasMoved = true
+        }
+        this.position = position
         for (const block of this.blocks) {
             const position = proxyRelativePosition(proxyPosition, proxy.localPos, block.localPos)
             if (block === proxy) continue
@@ -612,6 +616,10 @@ export default class ModularRobot implements IGameFighter{
 
     }
 
+    get isDriving() {
+        return this.goal !== null && this.storedCosmorite > 0 && this.maxSpeed > 0
+    }
+
     moveToGoal() {
         if (this.goal != null) {
 
@@ -622,9 +630,7 @@ export default class ModularRobot implements IGameFighter{
                 this.wheels.forEach((wheel) => {wheel.deactivate()})
             }
         }
-        const driving = this.goal !== null && this.storedCosmorite > 0 && this.maxSpeed > 0
-        if (driving && !this.wasDriving) this.scene.robotMoveSound.play()
-        this.wasDriving = driving
+        const driving = this.isDriving
         for (const block of this.blocks) {
             const body = block.image.body
             if (body instanceof Phaser.Physics.Arcade.Body) body.allowDrag = !driving

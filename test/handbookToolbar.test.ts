@@ -59,18 +59,40 @@ function createToolbar() {
 }
 
 describe("handbook toolbar", () => {
+    it("only plays deselect when a selected slot is cleared, not when switching slots", () => {
+        const { gui, scene } = createToolbar()
+        gui.selectToolbarItem(0)
+        gui.selectToolbarItem(3)
+        gui.selectToolbarItem(0)
+        expect(scene.sound.play).not.toHaveBeenCalledWith("deselect")
+
+        gui.selectToolbarItem(0)
+        expect(scene.sound.play.mock.calls.filter(([key]: [string]) => key === "deselect")).toHaveLength(1)
+
+        scene.player.playerState = PlayerState.holdingGun
+        gui.playerTools.deselectButtons()
+        expect(scene.sound.play.mock.calls.filter(([key]: [string]) => key === "deselect")).toHaveLength(1)
+
+        gui.selectToolbarItem(0)
+        gui.playerTools.deselectButtons()
+        expect(scene.sound.play.mock.calls.filter(([key]: [string]) => key === "deselect")).toHaveLength(2)
+    })
+
     it("toggles the book and its texture on repeated activation", () => {
         const { gui, scene, bookImage } = createToolbar()
         gui.selectToolbarItem(3)
         expect(gui.handbook.isVisible).toBe(true)
         expect(bookImage.texture).toBe("openBook")
         expect(scene.player.playerState).toBe(PlayerState.holdingHandbook)
+        expect(scene.sound.play).toHaveBeenCalledWith("select")
 
         gui.selectToolbarItem(3)
         expect(gui.handbook.isVisible).toBe(false)
         expect(bookImage.texture).toBe("closedBook")
         expect(scene.player.playerState).toBe(PlayerState.holdingNothing)
         expect(gui.playerTools.iconButtons[3].selected).toBe(false)
+        expect(scene.sound.play.mock.calls.filter(([key]: [string]) => key === "select")).toHaveLength(1)
+        expect(scene.sound.play.mock.calls.filter(([key]: [string]) => key === "deselect")).toHaveLength(1)
     })
 
     it("closes on tool switch or external close and can reopen", () => {
@@ -81,9 +103,13 @@ describe("handbook toolbar", () => {
         expect(bookImage.texture).toBe("closedBook")
         expect(scene.player.playerState).toBe(PlayerState.holdingGun)
         gui.selectToolbarItem(3)
+        scene.sound.play.mockClear()
         gui.closeBook()
         expect(gui.playerTools.iconButtons[3].selected).toBe(false)
         expect(bookImage.texture).toBe("closedBook")
+        expect(scene.sound.play).toHaveBeenCalledExactlyOnceWith("deselect")
+        gui.closeBook()
+        expect(scene.sound.play).toHaveBeenCalledTimes(1)
         gui.selectToolbarItem(3)
         expect(gui.handbook.isVisible).toBe(true)
     })

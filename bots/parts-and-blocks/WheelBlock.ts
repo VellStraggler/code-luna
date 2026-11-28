@@ -25,7 +25,7 @@ export default class WheelBlock extends ModularBlock {
                 .setDepth(BLOCK_DEPTH + 50)
             this.chassisImages[dir] = chassis
             this.scene.uiCamera.ignore(chassis)
-            this.scene.addWorldObject(chassis)
+            this.visuals.layer.add(chassis)
         }
         chassis.setPosition(this.image.x, this.image.y)
             .setRotation(this.determineChassisRotation(dir))

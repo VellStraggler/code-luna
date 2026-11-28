@@ -23,10 +23,45 @@ type Statement =
 type Step = { wait: number } | null
 type Execution = Generator<Step, Value, void>
 type Command = (...args: Value[]) => Value
+type RecordedValue = Value | { nonFinite: "NaN" | "Infinity" | "-Infinity" }
+type CommandResult = { name: string, value: RecordedValue }
+export type ProgramSnapshot = {
+    definitions: FunctionDefinition[]
+    entry: string
+    steps: number
+    remainingWait: number
+    results: CommandResult[]
+}
+
+function recordValue(value: Value): RecordedValue {
+    if (typeof value === "number" && !Number.isFinite(value)) {
+        return { nonFinite: String(value) as "NaN" | "Infinity" | "-Infinity" }
+    }
+    return value
+}
+
+function restoreValue(value: RecordedValue): Value {
+    return typeof value === "object" && value !== null ? Number(value.nonFinite) : value
+}
+
+export function isProgramSnapshot(value: any): value is ProgramSnapshot {
+    return value != null && typeof value.entry === "string" &&
+        Number.isInteger(value.steps) && value.steps >= 0 && value.steps <= GameConstants.robotProgram.maxSteps &&
+        typeof value.remainingWait === "number" && Number.isFinite(value.remainingWait) && value.remainingWait >= 0 &&
+        Array.isArray(value.definitions) && value.definitions.every((definition: any) =>
+            definition && typeof definition.name === "string" && typeof definition.body === "string" &&
+            definition.body.length <= GameConstants.robotProgram.maxSourceLength) &&
+        Array.isArray(value.results) && value.results.length <= value.steps &&
+        value.results.every((result: any) => result && typeof result.name === "string" &&
+            (result.value === null || typeof result.value === "string" || typeof result.value === "boolean" ||
+            (typeof result.value === "number" && Number.isFinite(result.value)) ||
+            (typeof result.value === "object" && result.value !== null &&
+                ["NaN", "Infinity", "-Infinity"].includes(result.value.nonFinite))))
+}
 
 const COMMAND_ARITY: Record<string, [number, number]> = {
     canMove: [0, 0], canMine: [0, 0], hasCpu: [0, 0], hasDrill: [0, 0],
-    getLunestone: [0, 0], getCosmorite: [0, 0], getFreeStorage: [0, 0], getMeterRange: [0, 0],
+    getId: [0, 0], getLunestone: [0, 0], getCosmorite: [0, 0], getFreeStorage: [0, 0], getMeterRange: [0, 0],
     print: [1, 1], getChatText: [0, 1],
     move: [2, 2], aim: [2, 2], selectBlock: [1, 1], place: [2, 3],
     weld: [0, 0], shoot: [2, 2], goToMine: [0, 0], goHome: [0, 0]
@@ -198,6 +233,10 @@ export default class PythonFunctions {
     private remainingWait = 0
     private steps = 0
     private onError: ((message: string) => void) | null = null
+    private definitions: FunctionDefinition[] = []
+    private entry = ""
+    private results: CommandResult[] = []
+    private replay: { results: CommandResult[], index: number } | null = null
 
     constructor(private scene: MainScene, private robot: ModularRobot) {
         const number = (value: Value, name: string) => {
@@ -214,6 +253,7 @@ export default class PythonFunctions {
             canMine: () => robot.canMine(),
             hasCpu: () => robot.hasCpu(),
             hasDrill: () => robot.hasDrill(),
+            getId: () => robot.id,
             getLunestone: () => robot.storedLunestone,
             getCosmorite: () => robot.storedCosmorite,
             getFreeStorage: () => robot.getFreeStorage(),
@@ -260,6 +300,8 @@ export default class PythonFunctions {
         this.cancel()
         this.execution = this.callUser(functions, name, [], 0)
         this.onError = onError
+        this.definitions = definitions.map(({ name, body }) => ({ name, body }))
+        this.entry = name
     }
 
     cancel() {
@@ -267,6 +309,42 @@ export default class PythonFunctions {
         this.remainingWait = 0
         this.steps = 0
         this.onError = null
+        this.definitions = []
+        this.entry = ""
+        this.results = []
+        this.replay = null
+    }
+
+    snapshot(): ProgramSnapshot | null {
+        if (!this.execution) return null
+        return {
+            definitions: this.definitions.map(definition => ({ ...definition })),
+            entry: this.entry,
+            steps: this.steps,
+            remainingWait: Math.max(0, this.remainingWait),
+            results: this.results.map(result => ({ ...result }))
+        }
+    }
+
+    restore(snapshot: ProgramSnapshot, onError: (message: string) => void) {
+        if (!isProgramSnapshot(snapshot)) throw new Error(GameConstants.errors.invalidRobotSave)
+        this.run(snapshot.definitions, snapshot.entry, onError)
+        // Rebuild the generator using recorded results without repeating game actions.
+        this.replay = { results: snapshot.results, index: 0 }
+        try {
+            for (let i = 0; i < snapshot.steps; i++) {
+                if (!this.execution || this.execution.next().done) throw new Error(GameConstants.errors.invalidRobotSave)
+            }
+            if (this.replay.index !== snapshot.results.length) throw new Error(GameConstants.errors.invalidRobotSave)
+            this.steps = snapshot.steps
+            this.remainingWait = snapshot.remainingWait
+            this.results = snapshot.results.map(result => ({ ...result }))
+        } catch (error) {
+            this.cancel()
+            throw error
+        } finally {
+            this.replay = null
+        }
     }
 
     update(delta: number) {
@@ -359,7 +437,15 @@ export default class PythonFunctions {
                     const count = min === max ? String(min) : `${min} to ${max}`
                     throw new Error(GameConstants.errors.commandArgumentCount(expression.name, count))
                 }
-                return this.commands[expression.name](...args)
+                if (this.replay) {
+                    const result = this.replay.results[this.replay.index++]
+                    if (!result || result.name !== expression.name) throw new Error(GameConstants.errors.invalidRobotSave)
+                    return restoreValue(result.value)
+                }
+                const execution = this.execution
+                const value = this.commands[expression.name](...args)
+                if (this.execution === execution) this.results.push({ name: expression.name, value: recordValue(value) })
+                return value
             }
             return yield* this.callUser(functions, expression.name, args, depth + 1)
         }

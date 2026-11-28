@@ -13,6 +13,7 @@ import * as Phaser from 'phaser'
 import ResourceDrop from "../../main/ResourceDrop"
 import MyColors from "../../main/MyColors"
 import { calculateBlockDropResources } from "../../main/gameRules"
+import BlockVisuals from "./BlockVisuals"
 
 
 export default class ModularBlock extends BaseGameItem {
@@ -29,6 +30,7 @@ export default class ModularBlock extends BaseGameItem {
     printedBy: ModularBlock | null = null
     private freshnessImages = new Map<Phaser.GameObjects.Image, Phaser.GameObjects.Image>()
     private resourcesDropped = false
+    protected visuals: BlockVisuals
 
     constructor(
         scene: MainScene,
@@ -43,7 +45,7 @@ export default class ModularBlock extends BaseGameItem {
 
         super(
             scene,
-            new HPImage(scene, x, y, blockType.assetKey),
+            new HPImage(scene, x, y, blockType.assetKey, true, blockType !== BlockDefinition.wheel),
             blockType.assetKey,
             blockType.availableFrames -1
         )
@@ -51,11 +53,12 @@ export default class ModularBlock extends BaseGameItem {
         this.localPos = localPos
         this.blockType = blockType
         this.createdAt = scene.time.now
-        this.resetHP()
 
         this.image.setBodySize(BLOCK_RES-2, BLOCK_RES-2, true)
             .setDrag(DEFAULT_DRAG)
             .setDepth(BLOCK_DEPTH)
+        this.visuals = new BlockVisuals(scene, this.image, blockType === BlockDefinition.wheel)
+        this.resetHP()
         this.updateFreshness()
     }
 
@@ -64,10 +67,11 @@ export default class ModularBlock extends BaseGameItem {
     }
 
     protected getFreshnessSources(): Phaser.GameObjects.Image[] {
-        return [this.image, ...this.modularParts.map(part => part.image)]
+        return [...this.visuals.faces, ...this.modularParts.map(part => this.visuals.partImage(part.image))]
     }
 
     public updateFreshness() {
+        this.updateVisuals()
         if (!this.isFresh) {
             for (const overlay of this.freshnessImages.values()) overlay.destroy()
             this.freshnessImages.clear()
@@ -83,7 +87,9 @@ export default class ModularBlock extends BaseGameItem {
                     .setTintMode(Phaser.TintModes.FILL)
                 this.freshnessImages.set(image, overlay)
                 this.scene.uiCamera.ignore(overlay)
-                this.scene.addWorldObject(overlay)
+                if (image.parentContainer) image.parentContainer.add(overlay)
+                else if (image.displayList) image.displayList.add(overlay)
+                else this.visuals.layer.add(overlay)
             }
             overlay.setTexture(image.texture.key, image.frame.name)
                 .setPosition(image.x, image.y)
@@ -171,6 +177,7 @@ export default class ModularBlock extends BaseGameItem {
             part = new ModularPart(scene, this, partType.assetKey)
         }
         this.modularParts.push(part)
+        this.visuals.addPart(part.image, part.assetKey === PART_DRILL_NAME)
         this.storedCosmorite += STARTING_GAS_PER_ITEM
         this.scene.uiCamera.ignore(part.image)
         this.updateDamageTint()
@@ -182,8 +189,10 @@ export default class ModularBlock extends BaseGameItem {
         const index = this.modularParts.indexOf(part)
         if (index < 0) return false
         this.modularParts.splice(index, 1)
-        this.freshnessImages.get(part.image)?.destroy()
-        this.freshnessImages.delete(part.image)
+        const visual = this.visuals.partImage(part.image)
+        this.freshnessImages.get(visual)?.destroy()
+        this.freshnessImages.delete(visual)
+        this.visuals.removePart(part.image)
         part.destroy()
         this.updateFreshness()
         return true
@@ -240,7 +249,8 @@ export default class ModularBlock extends BaseGameItem {
         const healthFraction = Math.max(0, Math.min(1, this.hp / this.maxHP))
         const channel = Math.round(255 * healthFraction)
         const tint = Phaser.Display.Color.GetColor(255, channel, channel)
-        for (const image of [this.image, ...this.modularParts.map(part => part.image)]) {
+        for (const image of [...this.visuals.faces,
+            ...this.modularParts.flatMap(part => [part.image, this.visuals.partImage(part.image)])]) {
             if (healthFraction == 1) {
                 image.clearTint()
             } else {
@@ -290,6 +300,7 @@ export default class ModularBlock extends BaseGameItem {
         this.modularParts.forEach(part => part.destroy())
         this.modularParts = []
         super.destroy()
+        this.visuals.destroy()
     }
 
     /** Keeps attached block parts aligned and clamps velocity. */
@@ -314,5 +325,9 @@ export default class ModularBlock extends BaseGameItem {
         }
         this.updateFreshness()
 
+    }
+
+    protected updateVisuals() {
+        this.visuals.sync()
     }
 }

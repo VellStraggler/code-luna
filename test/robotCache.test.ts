@@ -1,0 +1,90 @@
+import { afterEach, describe, expect, it, vi } from "vitest"
+
+vi.mock("phaser", () => ({}))
+vi.mock("../main/HPImage", () => ({ default: class {} }))
+
+import RobotCache from "../main/RobotCache"
+import GameConstants from "../main/constants"
+import MainStats from "../player/MainStats"
+
+afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+})
+
+function createScene() {
+    const player: any = {
+        x: 400,
+        y: 350,
+        setPosition(x: number, y: number) { this.x = x; this.y = y },
+        body: { reset: vi.fn() }
+    }
+    return {
+        player,
+        mainStats: new MainStats(10, 10),
+        robots: { robots: [] },
+        time: { now: 0 }
+    } as any
+}
+
+function createStorage(initial: string | null = null) {
+    let value = initial
+    const storage = {
+        getItem: vi.fn(() => value),
+        setItem: vi.fn((_key: string, next: string) => { value = next })
+    }
+    vi.stubGlobal("localStorage", storage)
+    return storage
+}
+
+describe("local game cache", () => {
+    it("restores player position, physics body, resources and quota", () => {
+        createStorage()
+        const scene = createScene()
+        scene.player.setPosition(-123.5, 987.25)
+        scene.mainStats.incLunestone(2.5)
+        scene.mainStats.incGas(7.25)
+        scene.mainStats.gasToShip = 100
+        const warn = vi.fn()
+        new RobotCache(scene, warn).save()
+
+        const restored = createScene()
+        expect(new RobotCache(restored, warn).load()).toBe(true)
+        expect([restored.player.x, restored.player.y]).toEqual([-123.5, 987.25])
+        expect(restored.player.body.reset).toHaveBeenCalledExactlyOnceWith(-123.5, 987.25)
+        expect(restored.mainStats.snapshot()).toEqual({
+            lunestone: 12.5,
+            cosmoriteGas: 17.25,
+            gasToShip: 100
+        })
+        expect(warn).not.toHaveBeenCalled()
+    })
+
+    it("loads older robot-only saves without changing player defaults", () => {
+        createStorage(JSON.stringify({ version: GameConstants.persistence.version, robots: [] }))
+        const scene = createScene()
+        expect(new RobotCache(scene, vi.fn()).load()).toBe(true)
+        expect([scene.player.x, scene.player.y]).toEqual([400, 350])
+        expect(scene.player.body.reset).not.toHaveBeenCalled()
+        expect(scene.mainStats.snapshot()).toEqual({ lunestone: 10, cosmoriteGas: 10, gasToShip: 0 })
+    })
+
+    it.each([
+        { player: { position: { x: 1, y: 2 } } },
+        { player: { position: { x: "bad", y: 2 } }, mainStats: { lunestone: 1, cosmoriteGas: 2, gasToShip: 3 } },
+        { player: { position: { x: 1, y: 2 } }, mainStats: { lunestone: 1, cosmoriteGas: -1, gasToShip: 3 } }
+    ])("rejects incomplete or invalid player state without overwriting the save", (state) => {
+        const storage = createStorage(JSON.stringify({ version: GameConstants.persistence.version, robots: [], ...state }))
+        const scene = createScene()
+        const warn = vi.fn()
+        const cache = new RobotCache(scene, warn)
+        const warning = vi.spyOn(console, "warn").mockImplementation(() => {})
+        expect(cache.load()).toBe(false)
+        cache.save()
+        expect(storage.setItem).not.toHaveBeenCalled()
+        expect(warn).toHaveBeenCalledOnce()
+        expect(warning).toHaveBeenCalledOnce()
+        expect([scene.player.x, scene.player.y]).toEqual([400, 350])
+        expect(scene.mainStats.snapshot()).toEqual({ lunestone: 10, cosmoriteGas: 10, gasToShip: 0 })
+    })
+})

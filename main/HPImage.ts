@@ -1,5 +1,5 @@
 import * as Phaser from 'phaser'
-import { F0, F1, HP_BAR_BG_COLOR, HP_BAR_DEPTH, HP_BAR_DISPLAY_TIME_MS, HP_BAR_FG_COLOR, HP_BG_HEIGHT, HP_BG_WIDTH, HP_FG_HEIGHT, HP_FG_WIDTH, HP_HALF_HEIGHT, HP_X_OFFSET, HP_Y_OFFSET, LASER_ENERGY_USE, SHADOW_DEPTH, SHADOW_OFFSET, STARTING_HEALTH, TELEPORT_RANGE, TWO_FRAME_ASSETS } from './constants.ts'
+import { BOX_SHADOW_CORNER_OFFSET, F0, F1, HP_BAR_BG_COLOR, HP_BAR_DEPTH, HP_BAR_DISPLAY_TIME_MS, HP_BAR_FG_COLOR, HP_BG_HEIGHT, HP_BG_WIDTH, HP_FG_HEIGHT, HP_FG_WIDTH, HP_HALF_HEIGHT, HP_X_OFFSET, HP_Y_OFFSET, LASER_ENERGY_USE, SHADOW_DEPTH, SHADOW_OFFSET, STARTING_HEALTH, TELEPORT_RANGE, TWO_FRAME_ASSETS } from './constants.ts'
 import { xy, XY } from './XY.ts'
 import MainScene from '../CodeLuna.ts'
 import IGameFighter from '../bots/contracts/IGameFighter.ts'
@@ -17,21 +17,24 @@ export default class HPImage extends Phaser.Physics.Arcade.Image implements IGam
     public hurtSound!: HTMLAudioElement
     public isFrameOne: boolean = false
     protected shadow: Phaser.Physics.Arcade.Image | null
+    private readonly useBoxShadow: boolean
     scene: MainScene
     
     constructor(scene: MainScene, x: number, y:number, 
-        texture:string = "__UNDEFINED", hasShadow: boolean = true
+        texture:string = "__UNDEFINED", hasShadow: boolean = true, useBoxShadow: boolean = false
     ) {
         super(scene, x, y, texture)
         this.textureless = (texture == "__UNDEFINED")
+        this.useBoxShadow = useBoxShadow
         
         if (hasShadow) {
-            this.shadow = scene.physics.add.image( x + SHADOW_OFFSET.x, y + SHADOW_OFFSET.y, texture)
+            this.shadow = scene.physics.add.image(x, y, useBoxShadow ? "boxShadow" : texture)
                 .setTint(MyColors.black)
                 .setAlpha(0.3)
                 .setDepth(SHADOW_DEPTH)
             scene.uiCamera.ignore(this.shadow)
             scene.addWorldObject(this.shadow)
+            this.updateShadow()
         } else {
             this.shadow = null
         }
@@ -66,8 +69,13 @@ export default class HPImage extends Phaser.Physics.Arcade.Image implements IGam
 
     updateShadow() {
         if (this.shadow != undefined) {
-            this.shadow.x = this.x + SHADOW_OFFSET.x
-            this.shadow.y = this.y + SHADOW_OFFSET.y
+            if (this.useBoxShadow) {
+                this.shadow.x = this.x + (this.shadow.displayWidth - this.displayWidth) / 2 + BOX_SHADOW_CORNER_OFFSET.x
+                this.shadow.y = this.y + (this.displayHeight - this.shadow.displayHeight) / 2 + BOX_SHADOW_CORNER_OFFSET.y
+            } else {
+                this.shadow.x = this.x + SHADOW_OFFSET.x
+                this.shadow.y = this.y + SHADOW_OFFSET.y
+            }
         }
     }
 
@@ -179,6 +187,7 @@ export default class HPImage extends Phaser.Physics.Arcade.Image implements IGam
     override setScale(scale: number) {
         super.setScale(scale)
         this.shadow?.setScale(scale)
+        this.updateShadow()
         return this
     }
 
@@ -202,7 +211,8 @@ export default class HPImage extends Phaser.Physics.Arcade.Image implements IGam
     
     override setTexture(key: string) {
         super.setTexture(key)
-        this.shadow?.setTexture(key)
+        if (!this.useBoxShadow) this.shadow?.setTexture(key)
+        this.updateShadow()
         return this
     }
 }

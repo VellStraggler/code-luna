@@ -142,12 +142,3 @@ export function getChatPanelY(
 ) {
     return windowHeight - (collapsed ? collapsedHeight + bottomPadding : panelHeight + bottomPadding)
 }
-
-export const PLACE_SOUND_KEYS = [
-    "walk",
-    "robotMove",
-    "print",
-    "equip",
-    "unequip",
-    "place"
-] as const

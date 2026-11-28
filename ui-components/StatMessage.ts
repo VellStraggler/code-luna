@@ -73,9 +73,9 @@ export class UIIconButton {
     private numberBackground: Phaser.GameObjects.Arc
     private number: Phaser.GameObjects.Text
     private readonly onClick: () => any
-    private readonly deselectAll: () => any
+    private readonly deselectAll: (playSound: boolean) => any
 
-    constructor(scene: MainScene, x: number, y: number, iconName: string = GameConstants.toolbar.defaultIcon, onClick: () => any, deselectAll: () => any, number: number, private readonly onDeselect?: () => void) {
+    constructor(scene: MainScene, x: number, y: number, iconName: string = GameConstants.toolbar.defaultIcon, onClick: () => any, deselectAll: (playSound: boolean) => any, number: number, private readonly onDeselect?: () => void) {
         this.onClick = onClick
         this.deselectAll = deselectAll
         this.bg = scene.add.rectangle(x, y, TOOLBOX_WIDTH, TOOLBOX_WIDTH, MyColors.green, 0.6)
@@ -119,9 +119,9 @@ export class UIIconButton {
 
     activate() {
         if (this.selected) {
-            this.deselectAll()
+            this.deselectAll(true)
         } else {
-            this.deselectAll()
+            this.deselectAll(false)
             this.onClick()
             this.select()
         }

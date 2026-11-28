@@ -600,6 +600,7 @@ export default class GUI {
             .addIconButton(FACTORY_BLOCK, () => this.scene.player.toggleHoldingFactoryBlock())
             .addIconButton("closedBook", () => {
                 this.scene.player.playerState = PlayerState.holdingHandbook
+                this.scene.sound.play("select")
                 this.handbook.setVisible(true)
                 this.bringBookForward()
                 this.playerTools.iconButtons[3].setIcon("openBook")
@@ -991,11 +992,16 @@ export default class GUI {
 
     public closeBook() {
         this.handbook.setVisible(false)
-        this.playerTools.iconButtons[3].setIcon("closedBook")
+        const bookButton = this.playerTools.iconButtons[3]
+        bookButton.setIcon("closedBook")
         if (this.scene.player.playerState === PlayerState.holdingHandbook) {
             this.scene.player.playerState = PlayerState.holdingNothing
         }
-        this.playerTools.iconButtons[3].deselect()
+        const wasSelected = bookButton.selected
+        bookButton.deselect()
+        if (wasSelected && !this.playerTools.iconButtons.some(button => button.selected)) {
+            this.scene.sound.play("deselect")
+        }
         this.bringMonitorForward()
     }
 

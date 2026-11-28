@@ -22,10 +22,10 @@ function createControls() {
 describe("walking sound", () => {
     it("starts once while moving, stops on release, and restarts on movement", () => {
         const { controls, keys, sound } = createControls()
-        controls.updateMovement(100)
+        expect(controls.updateMovement(100)).toBe(false)
         expect(sound.play).not.toHaveBeenCalled()
         keys.up = true
-        controls.updateMovement(100)
+        expect(controls.updateMovement(100)).toBe(true)
         controls.updateMovement(100)
         keys.right = true
         controls.updateMovement(100)
@@ -33,7 +33,7 @@ describe("walking sound", () => {
         expect(sound.stop).not.toHaveBeenCalled()
         keys.up = false
         keys.right = false
-        controls.updateMovement(100)
+        expect(controls.updateMovement(100)).toBe(false)
         controls.updateMovement(100)
         expect(sound.stop).toHaveBeenCalledTimes(1)
         keys.left = true
@@ -46,7 +46,7 @@ describe("walking sound", () => {
         keys.up = true
         controls.updateMovement(100)
         keys.typing = true
-        controls.updateMovement(100)
+        expect(controls.updateMovement(100)).toBe(false)
         controls.updateMovement(100)
         expect(sound.stop).toHaveBeenCalledTimes(1)
         keys.typing = false

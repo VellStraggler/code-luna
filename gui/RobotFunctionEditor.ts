@@ -3,12 +3,12 @@ import type ModularRobot from "../bots/ModularRobot"
 import GameConstants, { GUI_DEPTH, GUI_MARGIN } from "../main/constants"
 import MyColors from "../main/MyColors"
 import PythonFunctions, { type RobotFunction } from "../main/PythonFunctions"
-import { removeLegacyStarterFunctions } from "../main/gameRules"
 
 export default class RobotFunctionEditor {
     private element: HTMLDivElement
     private viewport: HTMLDivElement
     private robot: ModularRobot | null = null
+    private functions: RobotFunction[] | null = null
     private keyboardWasEnabled: boolean | null = null
     private visible = false
 
@@ -45,6 +45,7 @@ export default class RobotFunctionEditor {
         this.viewport = this.element.querySelector<HTMLDivElement>(".function-list")!
         this.element.querySelector<HTMLButtonElement>(".stop-function")!.addEventListener("click", () => {
             this.robot?.program?.cancel()
+            this.scene.sound.play("deselect")
         })
         this.element.querySelector<HTMLButtonElement>(".add-function")!.addEventListener("click", () => {
             if (!this.robot) return
@@ -88,13 +89,15 @@ export default class RobotFunctionEditor {
     }
 
     public setRobot(robot: ModularRobot | null) {
-        if (this.robot === robot) return
+        if (this.robot === robot && this.functions === (robot?.functions ?? null)) return
         this.blur()
         this.robot = robot
+        this.functions = null
         this.viewport.replaceChildren()
         if (!robot) return
-        const functions = removeLegacyStarterFunctions(robot.functions ?? [])
+        const functions = robot.functions ?? []
         robot.functions = functions
+        this.functions = functions
         for (const definition of functions) this.appendFunction(definition)
         this.viewport.scrollTop = 0
     }
@@ -144,6 +147,7 @@ export default class RobotFunctionEditor {
                     error.textContent = message
                     error.hidden = false
                 })
+                this.scene.sound.play("select")
             } catch (cause) {
                 this.scene.cancelAction()
                 definition.error = cause instanceof Error ? cause.message : String(cause)

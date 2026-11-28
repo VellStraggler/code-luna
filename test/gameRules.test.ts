@@ -9,7 +9,6 @@ import {
     hasMiningCapacity,
     isStorageCapacityReached,
     metersToPixels,
-    PLACE_SOUND_KEYS,
     proxyRelativePosition,
     removeLegacyStarterFunctions,
     updateChatScrollOffset,
@@ -151,12 +150,6 @@ describe("robot game rules", () => {
     it("anchors a collapsed chat panel to the screen bottom and matches expanded margins", () => {
         expect(getChatPanelY(600, 160, 6, true, 22)).toBe(572)
         expect(getChatPanelY(600, 160, 6, false, 22)).toBe(434)
-    })
-
-    it("uses the place sound asset for all requested game actions", () => {
-        expect(PLACE_SOUND_KEYS).toEqual([
-            "walk", "robotMove", "print", "equip", "unequip", "place"
-        ])
     })
 
     it("keeps attached blocks at their exact offset from a non-origin proxy", () => {

@@ -26,12 +26,18 @@ export const BASIC_ASSET_NAMES = [
     'material-cosmorite-ore', 'rocket', 'closedBook', 'openBook', 'laserTool', 'weld', 'weldTool', 'laserTool', 'boxShadow',
     PART_CPU_NAME,'part-radio-transmitter',PART_DISH_NAME,'part-battery','part-solar-panel', PART_GUN_NAME,
     'structure-base', WHEEL_CHASSIS_NAME,
-    'tile-ground'
+    'tile-ground', 'rocks-tile-overlay'
 ]
 
 export const TWO_FRAME_ASSETS = [
     'player/down','player/up','player/right','player/left', PART_DRILL_NAME, BLOCK_WHEEL_NAME, WELDER_PART
 ]
+
+export const AUDIO_ASSET_NAMES = [
+    "laser", "pain", "drilling", "weld", "cancelled",
+    "walking", "select", "deselect", "place", "print", "robotMove"
+]
+
 // World geometry and positioning
 export const WINDOW = xy(800,600)
 export const WINDOW_HALF = xy(WINDOW.x/2, WINDOW.y/2)
@@ -111,6 +117,7 @@ export const PART_DEPTH =   300
 export const BLOCK_DEPTH =  200
 export const SHADOW_DEPTH = 100
 export const SHADOW_OFFSET = xy(4,-2)
+export const BOX_SHADOW_CORNER_OFFSET = xy(0,0)
 
 // Energy storage and consumption
 export const STARTING_GAS_PER_ITEM = 0.1
@@ -189,7 +196,16 @@ export default class GameConstants {
     }
 
     static readonly audio = {
-        drillingVolume: 0.5
+        drillingVolume: 0.5,
+        robotMoveVolume: 0.1
+    }
+
+    static readonly ground = {
+        rockSeed: 5393,
+        rockTileChance: 0.45,
+        rockSpawnClearance: BLOCK_RES * 6,
+        rockDamageChance: 0.1,
+        rockDamagePerSecond: 10
     }
 
     static readonly handbook = {
@@ -386,6 +402,7 @@ export default class GameConstants {
         {
             title: "ROBOT API: QUERIES",
             body: "canMove(), canMine(), hasCpu(), hasDrill()\n\n" +
+                "getId() - the robot's current numeric ID (may change after a reload)\n\n" +
                 "getLunestone(), getCosmorite(), getFreeStorage(), getMeterRange()\n\n" +
                 `getChatText() returns all chat lines. getChatText(0) returns the oldest line; ` +
                 `indices 0-${PUBLIC_CHAT_MAX_LINES - 1} address up to the latest ${PUBLIC_CHAT_MAX_LINES} lines. Missing lines return an empty string.\n\n` +
