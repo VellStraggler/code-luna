@@ -20,6 +20,22 @@ function createControls() {
 }
 
 describe("walking sound", () => {
+    it("blocks held movement keys while the game is paused", () => {
+        const { controls, keys, sound } = createControls()
+        keys.up = true
+        controls.updateMovement(100)
+        controls.scene.paused = true
+        controls.isTyping = (Controls.prototype as any).isTyping
+        vi.stubGlobal("document", { activeElement: null })
+        try {
+            expect(controls.updateMovement(100)).toBe(false)
+            expect(controls.player.setVelocity).toHaveBeenLastCalledWith(0, 0)
+            expect(sound.stop).toHaveBeenCalledOnce()
+        } finally {
+            vi.unstubAllGlobals()
+        }
+    })
+
     it("starts once while moving, stops on release, and restarts on movement", () => {
         const { controls, keys, sound } = createControls()
         expect(controls.updateMovement(100)).toBe(false)
@@ -106,6 +122,9 @@ describe("walking sound", () => {
                     target.dispatchEvent(new Event(event))
                     expect(controls.isPressed("down")).toBe(false)
                 }
+                pointer("up", "pointerdown", 3)
+                controls.clear()
+                expect(controls.isPressed("up")).toBe(false)
                 controls.destroy()
                 pointer("down", "pointerdown", 3)
                 expect(controls.isPressed("down")).toBe(false)

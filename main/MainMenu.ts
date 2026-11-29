@@ -1,10 +1,30 @@
 import * as Phaser from "phaser"
-import GameConstants, { WINDOW_HALF } from "./constants"
+import GameConstants, { WINDOW, WINDOW_HALF } from "./constants"
 import MyColors from "./MyColors"
 import RobotCache from "./RobotCache"
 
+const SUN_RADIUS = 80
+const SUN_TRAVEL_MS = 5000
+const SUN_HIDDEN_MS = 5000
+const MOON_RADIUS = WINDOW_HALF.x
+const MOON_Y = WINDOW.y - WINDOW.y * 0.4 + MOON_RADIUS
+const SHADOW_RADIUS = MOON_RADIUS * 0.9
+// Raise the tangency points into the visible part of the moon.
+const SHADOW_Y_OFFSET = (MOON_RADIUS - SHADOW_RADIUS) / 2
+const SHADOW_X_OFFSET = Math.sqrt((MOON_RADIUS - SHADOW_RADIUS) ** 2 - SHADOW_Y_OFFSET ** 2)
+const STAR_RADIUS = 1
+const STAR_SPEED = 8
+const STAR_TRAVEL_DISTANCE = WINDOW.x + 2 * STAR_RADIUS
+const STAR_LOOP_DISTANCE = STAR_TRAVEL_DISTANCE + STAR_SPEED * SUN_HIDDEN_MS / 1000
+const BUTTON_HEIGHT = 44
+
 export default class MainMenu extends Phaser.Scene {
     private starting = false
+    private sun!: Phaser.GameObjects.Arc
+    private moonShadow!: Phaser.GameObjects.Arc
+    private sunElapsed = 0
+    private stars: { circle: Phaser.GameObjects.Arc, offset: number }[] = []
+    private starPosition = 0
 
     constructor() {
         super("MainMenu")
@@ -12,6 +32,25 @@ export default class MainMenu extends Phaser.Scene {
 
     create() {
         this.starting = false
+        const movementControls = document.getElementById("movement-controls")
+        if (movementControls) movementControls.hidden = true
+        this.cameras.main.setBackgroundColor(MyColors.black)
+        this.starPosition = 0
+        this.stars = []
+        for (let i = 0; i < 100; i++) {
+            const offset = Math.random() * STAR_TRAVEL_DISTANCE
+            const circle = this.add.circle(
+                WINDOW.x + STAR_RADIUS - offset, Math.random() * WINDOW.y, STAR_RADIUS, MyColors.white
+            ).setDepth(-2)
+            this.stars.push({ circle, offset })
+        }
+        this.add.circle(WINDOW_HALF.x, MOON_Y, MOON_RADIUS, 0x888888)
+        this.moonShadow = this.add.circle(
+            WINDOW_HALF.x + SHADOW_X_OFFSET, MOON_Y - SHADOW_Y_OFFSET, SHADOW_RADIUS, 0x222222
+        )
+        this.add.circle(WINDOW.x * 0.8, WINDOW_HALF.y + BUTTON_HEIGHT, 12, MyColors.blue)
+        this.sunElapsed = 0
+        this.sun = this.add.circle(-SUN_RADIUS, WINDOW_HALF.y, SUN_RADIUS, MyColors.white).setDepth(-1)
         this.add.text(WINDOW_HALF.x, WINDOW_HALF.y - 100, "Code Luna", {
             fontFamily: "monospace",
             fontSize: "48px",
@@ -49,6 +88,25 @@ export default class MainMenu extends Phaser.Scene {
         )
     }
 
+    update(_time: number, delta: number) {
+        this.starPosition = (this.starPosition + STAR_SPEED * delta / 1000) % STAR_LOOP_DISTANCE
+        for (const { circle, offset } of this.stars) {
+            const position = (this.starPosition + offset) % STAR_LOOP_DISTANCE
+            circle.x = WINDOW.x + STAR_RADIUS - position
+            circle.setVisible(position < STAR_TRAVEL_DISTANCE)
+        }
+        this.sunElapsed = (this.sunElapsed + delta) % (SUN_TRAVEL_MS + SUN_HIDDEN_MS)
+        const visible = this.sunElapsed < SUN_TRAVEL_MS
+        this.sun.setVisible(visible)
+        this.sun.x = visible
+            ? -SUN_RADIUS + (WINDOW.x + 2 * SUN_RADIUS) * this.sunElapsed / SUN_TRAVEL_MS
+            : WINDOW.x + SUN_RADIUS
+        const shadowProgress = visible
+            ? this.sunElapsed / SUN_TRAVEL_MS
+            : 1 - (this.sunElapsed - SUN_TRAVEL_MS) / SUN_HIDDEN_MS
+        this.moonShadow.x = WINDOW_HALF.x + SHADOW_X_OFFSET * (1 - 2 * shadowProgress)
+    }
+
     private start() {
         if (this.starting) return
         this.starting = true
@@ -56,7 +114,7 @@ export default class MainMenu extends Phaser.Scene {
     }
 
     private button(label: string, y: number, onClick: () => void, enabled = true) {
-        const background = this.add.rectangle(WINDOW_HALF.x, y, 360, 44, MyColors.green, 0.6)
+        const background = this.add.rectangle(WINDOW_HALF.x, y, 360, BUTTON_HEIGHT, MyColors.green, 0.6)
             .setStrokeStyle(1, MyColors.white)
         const text = this.add.text(WINDOW_HALF.x, y, label, {
             fontFamily: "monospace",

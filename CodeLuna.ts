@@ -22,6 +22,7 @@ import { audioAssetUrl, loadAssets } from './main/AssetLoader'
 import { summonFactoryBlock, weldAtPointer } from './main/RobotInteractions'
 import { createGroundRocks, damagePlayerOnGroundRocks } from './main/GroundRocks'
 import MainMenu from './main/MainMenu'
+import PauseMenu from './main/PauseMenu'
 
 document.body.style.backgroundColor = MyColors.toCssHex(MyColors.black)
 
@@ -45,6 +46,7 @@ export default class MainScene extends Phaser.Scene {
 
     private controls!: Controls
     typing = false
+    paused = false
 
     animateScene = false
     prevFrameTime: number = 0
@@ -78,6 +80,15 @@ export default class MainScene extends Phaser.Scene {
     }
     
     create() {
+        this.paused = false
+        this.typing = false
+        this.lasers = []
+        this.mineSites = []
+        this.resourceDrops.length = 0
+        this.playerCollisionBodies.clear()
+        this.prevFrameTime = 0
+        this.prevShotTime = 0
+        this.lastRobotSave = 0
         this.loadingText.destroy()
         const movementControls = document.getElementById("movement-controls")
         if (movementControls) movementControls.hidden = false
@@ -161,6 +172,8 @@ export default class MainScene extends Phaser.Scene {
         window.addEventListener("pagehide", saveRobots)
         document.addEventListener("visibilitychange", saveWhenHidden)
         this.events.once("shutdown", () => {
+            this.drillSound.stop()
+            this.walkSound.stop()
             this.robotMoveSound.stop()
             saveRobots()
             window.removeEventListener("pagehide", saveRobots)
@@ -168,6 +181,26 @@ export default class MainScene extends Phaser.Scene {
         })
         
         this.controls = new Controls(this, this.player)
+        const resumeGame = () => {
+            this.paused = false
+            this.GUI.setPaused(false)
+            if (movementControls) movementControls.hidden = false
+            for (const sound of [this.drillSound, this.walkSound, this.robotMoveSound]) sound.resume()
+        }
+        this.events.on("resume", resumeGame)
+        this.events.once("shutdown", () => this.events.off("resume", resumeGame))
+    }
+
+    pauseGame() {
+        if (this.paused) return
+        this.paused = true
+        this.GUI.setPaused(true)
+        const movementControls = document.getElementById("movement-controls")
+        if (movementControls) movementControls.hidden = true
+        this.input.keyboard?.resetKeys()
+        for (const sound of [this.drillSound, this.walkSound, this.robotMoveSound]) sound.pause()
+        this.scene.launch("PauseMenu")
+        this.scene.pause()
     }
 
     addWorldObject(object: Phaser.GameObjects.GameObject) {
@@ -403,7 +436,7 @@ const config: Phaser.Types.Core.GameConfig = {
         mode: Phaser.Scale.FIT,
         autoCenter: Phaser.Scale.CENTER_BOTH
     },
-    scene: [MainMenu, MainScene]
+    scene: [MainMenu, MainScene, PauseMenu]
 }
 
 new Phaser.Game(config)

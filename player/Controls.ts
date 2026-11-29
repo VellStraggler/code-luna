@@ -52,6 +52,10 @@ export class MobileControls {
         return Array.from(this.pointers.values()).includes(direction)
     }
 
+    clear() {
+        this.pointers.clear()
+    }
+
     destroy() {
         this.pointers.clear()
         for (const cleanup of this.cleanup) cleanup()
@@ -83,7 +87,10 @@ export default class Controls {
             if (index >= 0) this.scene.GUI.selectToolbarItem(index % GameConstants.controls.toolbarItemCount)
         }
         window.addEventListener("keydown", onToolbarKeyDown)
+        const clearMobileControls = () => this.mobileControls.clear()
+        scene.events.on("pause", clearMobileControls)
         scene.events.once("shutdown", () => {
+            scene.events.off("pause", clearMobileControls)
             window.removeEventListener("keydown", onToolbarKeyDown)
             this.mobileControls.destroy()
         })
@@ -116,7 +123,7 @@ export default class Controls {
 
     private isTyping() {
         const active = document.activeElement
-        return this.scene.typing || active instanceof HTMLInputElement ||
+        return this.scene.paused || this.scene.typing || active instanceof HTMLInputElement ||
             active instanceof HTMLTextAreaElement || (active instanceof HTMLElement && active.isContentEditable)
     }
 

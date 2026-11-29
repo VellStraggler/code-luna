@@ -24,6 +24,7 @@ export default class GUI {
     mainStats: MainStats
     public hud!: UIColumn
     private quota!: UIColumn
+    private menuButton!: Phaser.GameObjects.Text
     private chatPanel!: RobotChatPanel
     private baseArrow!: Phaser.GameObjects.Graphics
     private handbook!: Handbook
@@ -114,17 +115,7 @@ export default class GUI {
         this.initMessageOpenFactory()
         this.hideAll()
 
-        const closeOnEscape = (event: KeyboardEvent) => {
-            if (event.key !== "Escape" || event.repeat || event.isComposing ||
-                (!this.monitorOpen && !this.handbook.isVisible)) return
-            event.preventDefault()
-            event.stopPropagation()
-            if (this.handbook.isVisible && (this.handbookInFront || !this.monitorOpen)) {
-                this.closeBook()
-            } else {
-                this.closeMonitor()
-            }
-        }
+        const closeOnEscape = (event: KeyboardEvent) => this.onEscape(event)
         window.addEventListener("keydown", closeOnEscape, true)
         this.scene.events.once("shutdown", () => window.removeEventListener("keydown", closeOnEscape, true))
         const stopHolds = () => {
@@ -148,12 +139,40 @@ export default class GUI {
         this.scene.addWorldObject(this.clickMeOutline)
     }
 
+    private onEscape(event: KeyboardEvent) {
+        if (event.key !== "Escape" || event.repeat || event.isComposing || this.scene.paused) return
+        event.preventDefault()
+        event.stopPropagation()
+        if (this.handbook.isVisible && (this.handbookInFront || !this.monitorOpen)) {
+            this.closeBook()
+        } else if (this.monitorOpen) {
+            this.closeMonitor()
+        } else {
+            this.scene.pauseGame()
+        }
+    }
+
     private initHud() {
         this.hud = new UIColumn(this.scene, TEXT_SPACING, TEXT_SPACING, true)
             .addIconStatLine('icon-lunestone', 'x', () => this.mainStats.getLunestone())
             .addIconStatLine('icon-refined-cosmorite', 'x', () => this.mainStats.getGas())
             .addIconStatLine('part-battery', 'x', () => this.mainStats.getEnergyUseMs() * 1000)
-        this.quota = new UIColumn(this.scene, WINDOW.x - TEXT_SPACING, TEXT_SPACING, true, "right")
+        this.menuButton = this.scene.add.text(WINDOW.x - TEXT_SPACING, TEXT_SPACING, "Menu", {
+            fontFamily: "monospace",
+            fontSize: `${GameConstants.ui.defaultFontSize}px`,
+            color: MyColors.toCssHex(MyColors.white),
+            backgroundColor: MyColors.toCssHex(MyColors.darkGreen),
+            padding: { x: 10, y: 6 }
+        }).setOrigin(1, 0).setScrollFactor(0).setDepth(GUI_DEPTH)
+            .setInteractive({ useHandCursor: true })
+            .on("pointerdown", (
+                _pointer: Phaser.Input.Pointer, _x: number, _y: number, event: Phaser.Types.Input.EventData
+            ) => {
+                event.stopPropagation()
+                this.scene.pauseGame()
+            })
+        this.quota = new UIColumn(this.scene, this.menuButton.x - this.menuButton.width - TEXT_SPACING,
+            TEXT_SPACING, true, "right")
             .addFormattedStatLine(() =>
                 `${GameConstants.text.gasQuotaLabel}: ${this.mainStats.gasToShip.toFixed(GameConstants.toolbar.statPrecision)}/${GameConstants.game.gasQuota}`,
                 GameConstants.ui.quotaFontSize
@@ -936,9 +955,19 @@ export default class GUI {
 
     public getUILayer(): Phaser.GameObjects.Layer  {
         const uiLayer = this.scene.add.layer(this.hud.getAsGameObjects())
-        uiLayer.add([...this.quota.getAsGameObjects(), this.baseArrow, ...this.playerTools.getAsGameObjects()])
+        uiLayer.add([...this.quota.getAsGameObjects(), this.menuButton, this.baseArrow, ...this.playerTools.getAsGameObjects()])
         uiLayer.add(this.monitorContainer)
         return uiLayer
+    }
+
+    public setPaused(paused: boolean) {
+        if (paused) {
+            this.closeMonitor()
+            if (this.handbook.isVisible) this.closeBook()
+            this.launchHold = null
+            this.resourceTransferHold = null
+        }
+        this.chatPanel.element.hidden = paused
     }
 
     public closeRobotGUI() {

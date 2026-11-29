@@ -59,6 +59,56 @@ function createToolbar() {
 }
 
 describe("handbook toolbar", () => {
+    it("hides HTML overlays and clears held actions while paused", () => {
+        const { gui } = createToolbar()
+        gui.closeMonitor = vi.fn()
+        gui.closeBook = vi.fn()
+        gui.handbook.isVisible = true
+        gui.chatPanel = { element: { hidden: false } }
+        gui.launchHold = {}
+        gui.resourceTransferHold = {}
+        gui.setPaused(true)
+        expect(gui.closeMonitor).toHaveBeenCalledOnce()
+        expect(gui.closeBook).toHaveBeenCalledOnce()
+        expect(gui.chatPanel.element.hidden).toBe(true)
+        expect(gui.launchHold).toBeNull()
+        expect(gui.resourceTransferHold).toBeNull()
+        gui.setPaused(false)
+        expect(gui.chatPanel.element.hidden).toBe(false)
+        expect(gui.closeMonitor).toHaveBeenCalledOnce()
+    })
+
+    it("uses Escape to close monitors or the book before pausing", () => {
+        const { gui, scene } = createToolbar()
+        scene.pauseGame = vi.fn()
+        gui.closeMonitor = vi.fn()
+        gui.closeBook = vi.fn()
+        const event = {
+            key: "Escape", repeat: false, isComposing: false,
+            preventDefault: vi.fn(), stopPropagation: vi.fn()
+        }
+        gui.monitorOpen = true
+        gui.onEscape(event)
+        expect(gui.closeMonitor).toHaveBeenCalledOnce()
+        expect(scene.pauseGame).not.toHaveBeenCalled()
+
+        gui.monitorOpen = false
+        gui.handbook.isVisible = true
+        gui.onEscape(event)
+        expect(gui.closeBook).toHaveBeenCalledOnce()
+        expect(scene.pauseGame).not.toHaveBeenCalled()
+
+        gui.handbook.isVisible = false
+        gui.onEscape(event)
+        expect(scene.pauseGame).toHaveBeenCalledOnce()
+        gui.onEscape({ ...event, repeat: true })
+        gui.onEscape({ ...event, isComposing: true })
+        gui.onEscape({ ...event, key: "Enter" })
+        scene.paused = true
+        gui.onEscape(event)
+        expect(scene.pauseGame).toHaveBeenCalledOnce()
+    })
+
     it("only plays deselect when a selected slot is cleared, not when switching slots", () => {
         const { gui, scene } = createToolbar()
         gui.selectToolbarItem(0)
