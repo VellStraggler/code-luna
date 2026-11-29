@@ -2,6 +2,7 @@ import MainScene from "../CodeLuna"
 import * as Phaser from 'phaser'
 import Player, { PlayerState } from "./Player"
 import GameConstants from "../main/constants"
+import MobileControls from "./MobileControls"
 type ControlKeys = {
     up: Phaser.Input.Keyboard.Key
     down: Phaser.Input.Keyboard.Key
@@ -15,11 +16,13 @@ export default class Controls {
     player: Player
     scene: MainScene
     private wasMoving = false
+    private mobileControls: MobileControls
 
     constructor(scene: MainScene, player: Player) {
         this.cursors = scene.input.keyboard!.createCursorKeys()
         this.player = player
         this.scene = scene
+        this.mobileControls = new MobileControls()
         this.controls = scene.input.keyboard!.addKeys({
             up:     Phaser.Input.Keyboard.KeyCodes.W,
             down:   Phaser.Input.Keyboard.KeyCodes.S,
@@ -32,23 +35,26 @@ export default class Controls {
             if (index >= 0) this.scene.GUI.selectToolbarItem(index % GameConstants.controls.toolbarItemCount)
         }
         window.addEventListener("keydown", onToolbarKeyDown)
-        scene.events.once("shutdown", () => window.removeEventListener("keydown", onToolbarKeyDown))
+        scene.events.once("shutdown", () => {
+            window.removeEventListener("keydown", onToolbarKeyDown)
+            this.mobileControls.destroy()
+        })
     }
 
     leftPressed() {
-        return this.cursors.left.isDown || this.controls.left.isDown
+        return this.cursors.left.isDown || this.controls.left.isDown || this.mobileControls.isPressed("left")
     }
 
     rightPressed() {
-        return this.cursors.right.isDown || this.controls.right.isDown
+        return this.cursors.right.isDown || this.controls.right.isDown || this.mobileControls.isPressed("right")
     }
 
     upPressed() {
-        return this.cursors.up.isDown || this.controls.up.isDown
+        return this.cursors.up.isDown || this.controls.up.isDown || this.mobileControls.isPressed("up")
     }
 
     downPressed() {
-        return this.cursors.down.isDown || this.controls.down.isDown
+        return this.cursors.down.isDown || this.controls.down.isDown || this.mobileControls.isPressed("down")
     }
     spaceJustDown() {
         return !this.isTyping() && Phaser.Input.Keyboard.JustDown(this.cursors.space)

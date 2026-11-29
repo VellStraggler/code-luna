@@ -41,6 +41,22 @@ describe("walking sound", () => {
         expect(sound.play).toHaveBeenCalledTimes(2)
     })
 
+    describe("mobile movement", () => {
+        it("uses touch directions alongside keyboard input for movement", () => {
+            const controls: any = Object.create(Controls.prototype)
+            controls.cursors = { up: { isDown: false }, down: { isDown: false }, left: { isDown: false }, right: { isDown: false } }
+            controls.controls = { up: { isDown: false }, down: { isDown: false }, left: { isDown: false }, right: { isDown: true } }
+            controls.mobileControls = { isPressed: (direction: string) => direction === "up" }
+            controls.isTyping = () => false
+            controls.scene = { animateScene: false, walkSound: { play: vi.fn(), stop: vi.fn() } }
+            controls.player = { setVelocity: vi.fn(), setAnimatedTexture: vi.fn() }
+            expect(controls.updateMovement(100)).toBe(true)
+            const [x, y] = controls.player.setVelocity.mock.calls[0]
+            expect(x).toBeGreaterThan(0)
+            expect(y).toBeLessThan(0)
+        })
+    })
+
     it("stops when typing interrupts movement and resumes afterward", () => {
         const { controls, keys, sound } = createControls()
         keys.up = true
