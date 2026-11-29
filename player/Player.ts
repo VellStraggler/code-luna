@@ -1,6 +1,6 @@
 import CpuPart from "../bots/parts-and-blocks/CpuPart";
 import MainScene from "../CodeLuna";
-import GameConstants, { BLOCK_DEPTH } from "../main/constants";
+import GameConstants from "../main/constants";
 import HPImage from "../main/HPImage";
 
 export default class Player extends HPImage {
@@ -14,7 +14,8 @@ export default class Player extends HPImage {
         this.setScale(GameConstants.player.scale)
             .setSize(GameConstants.player.bodyWidth, GameConstants.player.bodyHeight)
             .setDrag(GameConstants.player.drag)
-            .setDepth(BLOCK_DEPTH)
+        scene.robotVisualLayer.add(this)
+        this.updateDepth()
 
         scene.cameras.main.startFollow(this)
         this.hurtSound = scene.painSound
@@ -22,6 +23,16 @@ export default class Player extends HPImage {
 
     override updateShadow() {
         this.shadow?.setPosition(this.x, this.y)
+    }
+
+    override setPosition(x: number, y: number) {
+        super.setPosition(x, y)
+        this.updateDepth()
+        return this
+    }
+
+    updateDepth() {
+        if (this.depth !== this.y) this.setDepth(this.y)
     }
 
     override setTexture(key: string) {

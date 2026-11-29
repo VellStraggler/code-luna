@@ -238,6 +238,7 @@ export default class MainScene extends Phaser.Scene {
         }
         
         const playerWalking = this.controls.updateMovement(GAME_SPEED)
+        this.player.updateDepth()
         damagePlayerOnGroundRocks(this, this.groundRocks, playerWalking, delta)
         if (this.controls.spaceJustDown()) {
             this.debug_shootAllLasers()
