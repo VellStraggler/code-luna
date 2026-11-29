@@ -31,6 +31,7 @@ function createStorage(initial: string | null = null) {
     let value = initial
     const storage = {
         getItem: vi.fn(() => value),
+        removeItem: vi.fn(() => { value = null }),
         setItem: vi.fn((_key: string, next: string) => { value = next })
     }
     vi.stubGlobal("localStorage", storage)
@@ -38,6 +39,36 @@ function createStorage(initial: string | null = null) {
 }
 
 describe("local game cache", () => {
+    it("reads menu progress without restoring the game and clears only the game save", () => {
+        const storage = createStorage()
+        const scene = createScene()
+        scene.mainStats.gasToShip = 100
+        new RobotCache(scene, vi.fn()).save()
+        expect(RobotCache.summary()).toEqual({ gasToShip: 100, robots: 0 })
+        RobotCache.clear()
+        expect(storage.removeItem).toHaveBeenCalledExactlyOnceWith(GameConstants.persistence.storageKey)
+        expect(RobotCache.summary()).toBeNull()
+        expect(new RobotCache(createScene(), vi.fn()).load()).toBe(false)
+    })
+
+    it.each([null, "{broken", JSON.stringify({ version: -1, robots: [] })])(
+        "does not offer to continue missing or invalid saves",
+        raw => {
+            const storage = createStorage(raw)
+            expect(RobotCache.summary()).toBeNull()
+            expect(storage.setItem).not.toHaveBeenCalled()
+            expect(storage.removeItem).not.toHaveBeenCalled()
+        }
+    )
+
+    it("handles unavailable storage for summaries but reports clearing failures", () => {
+        const storage = createStorage()
+        storage.getItem.mockImplementation(() => { throw new Error("Blocked") })
+        storage.removeItem.mockImplementation(() => { throw new Error("Blocked") })
+        expect(RobotCache.summary()).toBeNull()
+        expect(() => RobotCache.clear()).toThrow("Blocked")
+    })
+
     it("restores player position, physics body, resources and quota", () => {
         createStorage()
         const scene = createScene()

@@ -21,6 +21,7 @@ import MyColors from './main/MyColors'
 import { audioAssetUrl, loadAssets } from './main/AssetLoader'
 import { summonFactoryBlock, weldAtPointer } from './main/RobotInteractions'
 import { createGroundRocks, damagePlayerOnGroundRocks } from './main/GroundRocks'
+import MainMenu from './main/MainMenu'
 
 document.body.style.backgroundColor = MyColors.toCssHex(MyColors.black)
 
@@ -50,6 +51,7 @@ export default class MainScene extends Phaser.Scene {
     private prevShotTime: number = 0
     private robotCache!: RobotCache
     private lastRobotSave = 0
+    private loadingText!: Phaser.GameObjects.Text
 
     laserSound!: HTMLAudioElement
     painSound!: HTMLAudioElement
@@ -62,12 +64,23 @@ export default class MainScene extends Phaser.Scene {
     }
 
     preload() {
+        this.loadingText = this.add.text(WINDOW.x / 2, WINDOW.y / 2, "Loading... 0%", {
+            fontFamily: "monospace",
+            fontSize: "22px",
+            color: MyColors.toCssHex(MyColors.white)
+        }).setOrigin(0.5)
+        this.load.on("progress", (progress: number) => {
+            this.loadingText.setText(`Loading... ${Math.round(progress * 100)}%`)
+        })
         const baseUrl = import.meta.env.BASE_URL
         loadAssets(this.load, baseUrl)
         this.painSound = new Audio(audioAssetUrl(baseUrl, "pain"))
     }
     
     create() {
+        this.loadingText.destroy()
+        const movementControls = document.getElementById("movement-controls")
+        if (movementControls) movementControls.hidden = false
         this.drillSound = this.sound.add("drilling", {
             loop: true,
             volume: GameConstants.audio.drillingVolume
@@ -390,7 +403,7 @@ const config: Phaser.Types.Core.GameConfig = {
         mode: Phaser.Scale.FIT,
         autoCenter: Phaser.Scale.CENTER_BOTH
     },
-    scene: MainScene
+    scene: [MainMenu, MainScene]
 }
 
 new Phaser.Game(config)

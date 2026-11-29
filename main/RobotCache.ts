@@ -80,6 +80,22 @@ export default class RobotCache {
 
     constructor(private scene: MainScene, private warn: () => void) {}
 
+    static summary(): { gasToShip: number, robots: number } | null {
+        try {
+            const raw = localStorage.getItem(GameConstants.persistence.storageKey)
+            if (raw === null) return null
+            const save: unknown = JSON.parse(raw)
+            if (!validSave(save)) return null
+            return { gasToShip: save.mainStats?.gasToShip ?? 0, robots: save.robots.length }
+        } catch {
+            return null
+        }
+    }
+
+    static clear() {
+        localStorage.removeItem(GameConstants.persistence.storageKey)
+    }
+
     load(): boolean {
         let save: Save
         try {
