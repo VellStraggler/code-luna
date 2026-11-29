@@ -1,9 +1,9 @@
-import { describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("phaser", () => ({}))
 vi.mock("../player/Player", () => ({ PlayerState: {} }))
 
-import Controls from "../player/Controls"
+import Controls, { MobileControls } from "../player/Controls"
 
 function createControls() {
     const controls: any = Object.create(Controls.prototype)
@@ -54,6 +54,62 @@ describe("walking sound", () => {
             const [x, y] = controls.player.setVelocity.mock.calls[0]
             expect(x).toBeGreaterThan(0)
             expect(y).toBeLessThan(0)
+        })
+
+        describe("mobile movement controls", () => {
+            function setup() {
+                const buttons = Object.fromEntries(["up", "down", "left", "right"].map(direction => {
+                    const button = Object.assign(new EventTarget(), { setPointerCapture: vi.fn() })
+                    return [`move-${direction}`, button]
+                }))
+                const media = new EventTarget()
+                const windowTarget = Object.assign(new EventTarget(), { matchMedia: () => media })
+                const documentTarget = Object.assign(new EventTarget(), {
+                    getElementById: (id: string) => buttons[id] ?? null
+                })
+                vi.stubGlobal("window", windowTarget)
+                vi.stubGlobal("document", documentTarget)
+                const controls = new MobileControls()
+                const pointer = (direction: string, type: string, id: number) => {
+                    const event = Object.assign(new Event(type, { cancelable: true }), { pointerId: id })
+                    buttons[`move-${direction}`].dispatchEvent(event)
+                    return event
+                }
+                return { controls, buttons, windowTarget, documentTarget, media, pointer }
+            }
+
+            afterEach(() => vi.unstubAllGlobals())
+
+            it("holds multiple directions independently and releases cancelled pointers", () => {
+                const { controls, buttons, pointer } = setup()
+                expect(pointer("up", "pointerdown", 1).defaultPrevented).toBe(true)
+                pointer("right", "pointerdown", 2)
+                expect(buttons["move-up"].setPointerCapture).toHaveBeenCalledWith(1)
+                expect(controls.isPressed("up")).toBe(true)
+                expect(controls.isPressed("right")).toBe(true)
+                pointer("up", "pointerup", 1)
+                expect(controls.isPressed("up")).toBe(false)
+                expect(controls.isPressed("right")).toBe(true)
+                pointer("right", "pointercancel", 2)
+                expect(controls.isPressed("right")).toBe(false)
+            })
+
+            it("clears lost pointers and resets on blur, visibility or layout changes", () => {
+                const { controls, windowTarget, documentTarget, media, pointer } = setup()
+                pointer("left", "pointerdown", 1)
+                pointer("left", "lostpointercapture", 1)
+                expect(controls.isPressed("left")).toBe(false)
+                for (const [target, event] of [
+                    [windowTarget, "blur"], [documentTarget, "visibilitychange"], [media, "change"]
+                ] as const) {
+                    pointer("down", "pointerdown", 2)
+                    target.dispatchEvent(new Event(event))
+                    expect(controls.isPressed("down")).toBe(false)
+                }
+                controls.destroy()
+                pointer("down", "pointerdown", 3)
+                expect(controls.isPressed("down")).toBe(false)
+            })
         })
     })
 

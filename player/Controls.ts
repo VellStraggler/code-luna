@@ -2,12 +2,60 @@ import MainScene from "../CodeLuna"
 import * as Phaser from 'phaser'
 import Player, { PlayerState } from "./Player"
 import GameConstants from "../main/constants"
-import MobileControls from "./MobileControls"
 type ControlKeys = {
     up: Phaser.Input.Keyboard.Key
     down: Phaser.Input.Keyboard.Key
     left: Phaser.Input.Keyboard.Key
     right: Phaser.Input.Keyboard.Key
+}
+
+type Direction = "up" | "down" | "left" | "right"
+
+export class MobileControls {
+    private readonly pointers = new Map<number, Direction>()
+    private readonly cleanup: (() => void)[] = []
+
+    constructor() {
+        for (const direction of ["up", "down", "left", "right"] as const) {
+            const button = document.getElementById(`move-${direction}`) as HTMLButtonElement | null
+            if (!button) continue
+            const down = (event: PointerEvent) => {
+                event.preventDefault()
+                this.pointers.set(event.pointerId, direction)
+                button.setPointerCapture(event.pointerId)
+            }
+            const release = (event: PointerEvent) => this.pointers.delete(event.pointerId)
+            button.addEventListener("pointerdown", down)
+            button.addEventListener("pointerup", release)
+            button.addEventListener("pointercancel", release)
+            button.addEventListener("lostpointercapture", release)
+            this.cleanup.push(() => {
+                button.removeEventListener("pointerdown", down)
+                button.removeEventListener("pointerup", release)
+                button.removeEventListener("pointercancel", release)
+                button.removeEventListener("lostpointercapture", release)
+            })
+        }
+        const clear = () => this.pointers.clear()
+        const media = window.matchMedia("(max-width: 600px), (max-width: 950px) and (max-height: 500px)")
+        window.addEventListener("blur", clear)
+        document.addEventListener("visibilitychange", clear)
+        media.addEventListener("change", clear)
+        this.cleanup.push(() => {
+            window.removeEventListener("blur", clear)
+            document.removeEventListener("visibilitychange", clear)
+            media.removeEventListener("change", clear)
+        })
+    }
+
+    isPressed(direction: Direction) {
+        return Array.from(this.pointers.values()).includes(direction)
+    }
+
+    destroy() {
+        this.pointers.clear()
+        for (const cleanup of this.cleanup) cleanup()
+    }
 }
 
 export default class Controls {
