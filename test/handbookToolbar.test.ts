@@ -63,6 +63,41 @@ function createToolbar() {
 }
 
 describe("handbook toolbar", () => {
+    it("keeps the base monitor visible between physics steps and respects dismissal", () => {
+        const { gui, scene } = createToolbar()
+        gui.baseGUI = {
+            isVisible: false,
+            setVisibility(visible: boolean) { this.isVisible = visible }
+        }
+        gui.baseMonitorDismissed = false
+        gui.factoryGUI = { isVisible: false, setVisible: vi.fn() }
+        gui.robotGUI = { setVisibility: vi.fn() }
+        gui.robotStatsGUI = { setVisibility: vi.fn() }
+        gui.hideCpuNotifier = vi.fn()
+        gui.hideFactoryNotifier = vi.fn()
+        gui.playerTools.deselectButtons = vi.fn()
+        gui.toggleScreen = vi.fn()
+        scene.playerBase = {}
+        scene.player.setVisible = vi.fn()
+        scene.physics = { overlap: vi.fn(() => true) }
+        gui.updateBaseMonitor()
+        gui.updateBaseMonitor()
+        expect(gui.baseGUI.isVisible).toBe(true)
+        expect(gui.toggleScreen).toHaveBeenCalledOnce()
+        expect(scene.player.setVisible).toHaveBeenLastCalledWith(false)
+        scene.physics.overlap.mockReturnValue(false)
+        gui.updateBaseMonitor()
+        expect(gui.baseGUI.isVisible).toBe(false)
+        expect(scene.player.setVisible).toHaveBeenLastCalledWith(true)
+        scene.physics.overlap.mockReturnValue(true)
+        gui.updateBaseMonitor()
+        expect(gui.baseGUI.isVisible).toBe(true)
+        gui.closeMonitor()
+        gui.updateBaseMonitor()
+        expect(gui.baseGUI.isVisible).toBe(false)
+        expect(scene.player.setVisible).toHaveBeenLastCalledWith(true)
+    })
+
     it("does not add robot spawning or movement commands to the base monitor", () => {
         const { gui } = createToolbar()
         gui.launchControls = []

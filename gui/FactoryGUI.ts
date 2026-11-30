@@ -35,6 +35,7 @@ export default class FactoryGUI {
             .factory-monitor { display:flex;flex-direction:column;gap:6px; }
             .factory-monitor button { border:1px solid ${MyColors.toCssHex(MyColors.white)};background:transparent;color:inherit;font:inherit;cursor:pointer; }
             .factory-monitor button.selected { outline:2px solid ${MyColors.toCssHex(MyColors.white)}; }
+            .factory-monitor button:disabled { opacity:0.35;cursor:not-allowed; }
             .factory-monitor .factory-selection-label { flex:none;white-space:nowrap;overflow-x:auto;scrollbar-width:thin; }
             .factory-monitor .factory-scroll { display:flex;gap:4px;overflow-x:auto;overflow-y:hidden;min-height:48px;padding:2px;scrollbar-width:thin; }
             .factory-monitor .factory-icon { flex:0 0 40px;width:40px;height:40px;padding:2px; }
@@ -90,7 +91,9 @@ export default class FactoryGUI {
             const button = this.iconButton(definition, () => {
                 if (!this.factory) return
                 if (this.factory.selectedParts.has(definition)) this.factory.selectedParts.delete(definition)
-                else this.factory.selectedParts.add(definition)
+                else if (this.factory.selectedParts.size < this.factory.selectedBlock.partLimit) {
+                    this.factory.selectedParts.add(definition)
+                }
                 this.statusMessage = ""
                 this.update()
             })
@@ -230,7 +233,9 @@ export default class FactoryGUI {
             button.classList.toggle("selected", factory.selectedBlock === definition)
         }
         for (const [definition, button] of this.partButtons) {
-            button.classList.toggle("selected", factory.selectedParts.has(definition))
+            const selected = factory.selectedParts.has(definition)
+            button.classList.toggle("selected", selected)
+            button.disabled = !selected && factory.selectedParts.size >= factory.selectedBlock.partLimit
         }
         for (const [direction, button] of this.directionButtons) {
             const blocked = factory.isOutputBlocked(direction)

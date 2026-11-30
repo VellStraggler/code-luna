@@ -6,6 +6,7 @@ import { PartDefinition } from "../bots/parts-and-blocks/PartDefinition"
 class Element {
     className = ""
     textContent = ""
+    disabled = false
     style: Record<string, string> = {}
     children: Element[] = []
     classList = { toggle: vi.fn() }
@@ -14,7 +15,7 @@ class Element {
     addEventListener(name: string, callback: (event: any) => void) {
         this.listeners[name] = () => callback({ stopPropagation() {}, preventDefault() {} })
     }
-    click() { this.listeners.click?.() }
+    click() { if (!this.disabled) this.listeners.click?.() }
     remove() {}
 }
 
@@ -64,5 +65,38 @@ describe("factory GUI block selection", () => {
         gui.blockButtons.get(BlockDefinition.wheel).click()
         expect(gui.blockLabel.textContent).toBe("Block type: Wheel, Storage: 0")
         expect(gui.partLabel.textContent).toBe("Parts (0/0):")
+    })
+
+    it("limits part selection while allowing deselection and replacement", () => {
+        const { gui, factory } = createGUI()
+        gui.blockButtons.get(BlockDefinition.sleek).click()
+        const cpu = gui.partButtons.get(PartDefinition.partCpu)
+        const drill = gui.partButtons.get(PartDefinition.partDrill)
+        const transmitter = gui.partButtons.get(PartDefinition.partTransmitter)
+        expect(cpu.disabled).toBe(false)
+        expect(drill.disabled).toBe(false)
+        expect(transmitter.disabled).toBe(true)
+        transmitter.click()
+        transmitter.listeners.click()
+        expect([...factory.selectedParts]).toEqual([PartDefinition.partCpu, PartDefinition.partDrill])
+        cpu.click()
+        expect(transmitter.disabled).toBe(false)
+        transmitter.click()
+        expect([...factory.selectedParts]).toEqual([PartDefinition.partDrill, PartDefinition.partTransmitter])
+        expect(cpu.disabled).toBe(true)
+        expect(gui.partLabel.textContent).toBe("Parts (2/2): Drill, Radio Transmitter")
+    })
+
+    it("disables all part choices for a block with no part slots", () => {
+        const { gui, factory } = createGUI()
+        gui.blockButtons.get(BlockDefinition.wheel).click()
+        const cpu = gui.partButtons.get(PartDefinition.partCpu)
+        expect(cpu.disabled).toBe(true)
+        cpu.listeners.click()
+        expect(factory.selectedParts.size).toBe(0)
+        gui.blockButtons.get(BlockDefinition.frame).click()
+        expect(cpu.disabled).toBe(false)
+        cpu.click()
+        expect(factory.selectedParts.has(PartDefinition.partCpu)).toBe(true)
     })
 })

@@ -166,6 +166,11 @@ export default class ModularRobots {
             .addBlockType(BlockDefinition.wheel, 2, 0)
             .addEnemyCollider(this.scene.player)
             .reload()
+        robot.functions = [{
+            name: "mineLoop",
+            body: "while True:\n  goToMine()\n  wait(5)\n  goHome()\n  wait(5)",
+            expanded: true
+        }]
         this.push(robot)
         return robot
     }

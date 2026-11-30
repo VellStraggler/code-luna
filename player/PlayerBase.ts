@@ -19,9 +19,6 @@ export default class PlayerBase extends HPImage {
         scene.uiCamera.ignore(this.zoneVisual)
         this.zone = scene.add.circle(x, y, BASE_ZONE_RADIUS).setVisible(false)
         scene.physics.add.existing(this.zone, true)
-        scene.physics.add.overlap(scene.player, this, () => {
-            this.isOverlapped = true
-        })
         const body = this.zone.body as Phaser.Physics.Arcade.StaticBody
         body.setCircle(BASE_ZONE_RADIUS)
     }

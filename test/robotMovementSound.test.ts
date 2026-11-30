@@ -5,6 +5,7 @@ vi.mock("../main/HPImage", () => ({ default: class {} }))
 
 import ModularRobot from "../bots/ModularRobot"
 import ModularRobots from "../bots/ModularRobots"
+import PythonFunctions from "../main/PythonFunctions"
 
 function createRobot() {
     const robot: any = Object.create(ModularRobot.prototype)
@@ -58,5 +59,47 @@ describe("robot movement sound", () => {
         const { collection, sound } = createRobots([robot])
         collection.updateMovementSound()
         expect(sound.play).not.toHaveBeenCalled()
+    })
+})
+
+describe("debug starter robot", () => {
+    it("includes a runnable mining loop without starting it automatically", () => {
+        const robot: any = {
+            getPosition: () => ({ x: 0, y: 0 }),
+            setGoal: vi.fn(),
+            program: null
+        }
+        for (const method of ["addPart", "addBlockType", "addEnemyCollider", "reload"]) {
+            robot[method] = vi.fn(() => robot)
+        }
+        const create = vi.spyOn(ModularRobot, "create").mockReturnValue(robot)
+        const mine = { x: 10, y: 20 }
+        const home = { x: 30, y: 40 }
+        const collection: any = Object.create(ModularRobots.prototype)
+        collection.scene = {
+            player: {},
+            playerBase: { getPosition: () => home },
+            getNearestMineSite: () => ({ getPosition: () => mine })
+        }
+        collection.push = vi.fn()
+        try {
+            expect(collection.debug_createRobot()).toBe(robot)
+            expect(collection.push).toHaveBeenCalledWith(robot)
+            expect(robot.program).toBeNull()
+            const program = new PythonFunctions(collection.scene, robot)
+            const error = vi.fn()
+            program.run(robot.functions, "mineLoop", error)
+            program.update(0)
+            expect(robot.setGoal.mock.calls).toEqual([[mine]])
+            program.update(4999)
+            expect(robot.setGoal).toHaveBeenCalledTimes(1)
+            program.update(1)
+            expect(robot.setGoal.mock.calls).toEqual([[mine], [home]])
+            program.update(5000)
+            expect(robot.setGoal.mock.calls).toEqual([[mine], [home], [mine]])
+            expect(error).not.toHaveBeenCalled()
+        } finally {
+            create.mockRestore()
+        }
     })
 })

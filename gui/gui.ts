@@ -410,6 +410,12 @@ export default class GUI {
         this.clickMeOutline.setPosition(x, y).setVisible(true)
     }
 
+    public updateBaseMonitor() {
+        const overlapping = this.scene.physics.overlap(this.scene.player, this.scene.playerBase)
+        this.toggleBaseGUI(overlapping)
+        this.scene.player.setVisible(!this.baseGUI.isVisible)
+    }
+
     update() {
         if (this.baseMonitorDismissed && !this.scene.physics.overlap(this.scene.player, this.scene.playerBase)) {
             this.baseMonitorDismissed = false

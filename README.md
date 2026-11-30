@@ -1,9 +1,9 @@
 # Program Name: Code: Luna
 
 ## Dev Running Instructions:
-Install dependencies with ```npm install```, then start the development server with ```npm run dev```.
+Install dependencies with `npm install`, then start the game with `./bin/run.sh` or `./bin/run-debug.sh`.
 Run unit tests with ```npm test``` and type checks with ```npm run typecheck```. Test files live in ```test/``` and are not included in the production bundle.
-For the original debug spawn positions and starter robot, run `VITE_GAME_DEBUG=true npm run dev`. Production builds always use the normal starting layout.
+Debug mode uses the original spawn positions and starter robot. Production builds always use the normal starting layout.
 
 ## Language(s)/Framework(s): 
 Typescript in Phaser, ported to desktop with Electron, backend server running in C# on AWS EC2

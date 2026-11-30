@@ -225,14 +225,15 @@ export default class ModularBlock extends BaseGameItem {
             this.modularParts.map(part => part.partType),
             { cosmorite: this.storedCosmorite, lunestone: this.storedLunestone }
         )
+        const offset = resources.cosmorite > 0 && resources.lunestone > 0 ? BLOCK_RES / 2 : 0
         if (resources.cosmorite > 0) {
             this.scene.resourceDrops.push(new ResourceDrop(
-                this.scene, this.image.x, this.image.y, "icon-cosmorite", resources.cosmorite
+                this.scene, this.image.x - offset, this.image.y, "icon-cosmorite", resources.cosmorite
             ))
         }
         if (resources.lunestone > 0) {
             this.scene.resourceDrops.push(new ResourceDrop(
-                this.scene, this.image.x, this.image.y, "icon-lunestone", resources.lunestone
+                this.scene, this.image.x + offset, this.image.y, "icon-lunestone", resources.lunestone
             ))
         }
     }

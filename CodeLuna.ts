@@ -306,7 +306,7 @@ export default class MainScene extends Phaser.Scene {
 
         this.updateLasers(delta)
         this.updateMiningSites(delta)
-        this.updateBaseGUI()
+        this.GUI.updateBaseMonitor()
         this.GUI.update()
         this.mainStats.deltaDrainGas(delta)
         this.updateResourceDrops(delta)
@@ -334,17 +334,6 @@ export default class MainScene extends Phaser.Scene {
                 site.takeDamage(minedAmount/10)
             }
             site.isOverlapped = false
-        }
-    }
-
-    private updateBaseGUI() {
-        if(this.playerBase.isOverlapped) {
-            this.GUI.toggleBaseGUI(true)
-            this.player.setVisible(!this.GUI.baseGUI.isVisible)
-            this.playerBase.isOverlapped = false
-        } else {
-            this.GUI.toggleBaseGUI(false)
-            this.player.setVisible(true)
         }
     }
 
