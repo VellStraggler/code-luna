@@ -1,0 +1,25 @@
+import GameConstants, { BASE_POS } from "./constants"
+import { xy } from "./XY"
+
+type Bounds = { left: number, right: number, top: number, bottom: number }
+
+export function startingPositions(bounds: Bounds, debug: boolean, baseHeight: number) {
+    const base = debug ? BASE_POS : xy((bounds.left + bounds.right) / 2, (bounds.top + bounds.bottom) / 2)
+    return {
+        base,
+        player: debug
+            ? xy(GameConstants.game.initialPlayerX, GameConstants.game.initialPlayerY)
+            : xy(base.x, base.y + baseHeight / 2 + GameConstants.player.bodyHeight / 2 + 1),
+        mineralCount: debug ? 1 : GameConstants.game.mineralDepositCount,
+        starterRobot: debug
+    }
+}
+
+export function randomMineralPosition(bounds: Bounds, width: number, height: number) {
+    const halfWidth = Math.min(width / 2, (bounds.right - bounds.left) / 2)
+    const halfHeight = Math.min(height / 2, (bounds.bottom - bounds.top) / 2)
+    return xy(
+        bounds.left + halfWidth + Math.random() * (bounds.right - bounds.left - 2 * halfWidth),
+        bounds.top + halfHeight + Math.random() * (bounds.bottom - bounds.top - 2 * halfHeight)
+    )
+}
