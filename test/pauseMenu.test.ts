@@ -3,17 +3,18 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 vi.mock("phaser", () => ({ Scene: class {} }))
 
 import PauseMenu from "../main/PauseMenu"
+import QuotaMenu from "../main/QuotaMenu"
 
 afterEach(() => vi.unstubAllGlobals())
 
-function createMenu() {
+function createMenu(Menu: typeof PauseMenu | typeof QuotaMenu = PauseMenu) {
     const windowTarget = new EventTarget()
     vi.stubGlobal("window", windowTarget)
     const buttons: Record<string, () => void>[] = []
     const labels: string[] = []
     const scene = { stop: vi.fn(), start: vi.fn(), resume: vi.fn() }
     let shutdown!: () => void
-    const menu = new PauseMenu()
+    const menu = new Menu()
     Object.assign(menu, {
         scene,
         events: { once: (_event: string, handler: () => void) => { shutdown = handler } },
@@ -35,6 +36,7 @@ function createMenu() {
             }
         }
     })
+
     menu.create()
     const escape = (repeat = false) => {
         const event = Object.assign(new Event("keydown", { cancelable: true }), {
@@ -55,6 +57,25 @@ describe("pause menu", () => {
         expect(scene.stop).toHaveBeenCalledExactlyOnceWith()
         expect(scene.start).not.toHaveBeenCalled()
         shutdown()
+    })
+
+    describe("quota menu", () => {
+        it("resumes the existing game on Continue", () => {
+            const { buttons, labels, scene } = createMenu(QuotaMenu)
+            expect(labels).toEqual(["You have fulfilled your purpose.", "Continue", "End Game"])
+            buttons[1].pointerdown()
+            expect(scene.resume).toHaveBeenCalledExactlyOnceWith("MainScene")
+            expect(scene.stop).toHaveBeenCalledExactlyOnceWith()
+            expect(scene.start).not.toHaveBeenCalled()
+        })
+
+        it("returns to the main menu on End Game", () => {
+            const { buttons, scene } = createMenu(QuotaMenu)
+            buttons[2].pointerdown()
+            expect(scene.stop).toHaveBeenCalledExactlyOnceWith("MainScene")
+            expect(scene.start).toHaveBeenCalledExactlyOnceWith("MainMenu")
+            expect(scene.resume).not.toHaveBeenCalled()
+        })
     })
 
     it("stops the game when returning to the main menu", () => {

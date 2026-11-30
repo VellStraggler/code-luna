@@ -7,7 +7,7 @@ import Player from "./player/Player"
 import PlayerBase from "./player/PlayerBase"
 import GUI from "./gui/gui"
 import HPImage from './main/HPImage'
-import GameConstants, { WINDOW, LASER_TEST_MS, FRAME_TIME_MS, BASE_POS, GAME_SPEED, MINING_RATE_MS, GAS_MINE_RATE, STONE_MINE_RATE, COSMORITE_ORE, BLOCK_DEPTH } from './main/constants'
+import GameConstants, { WINDOW, LASER_TEST_MS, FRAME_TIME_MS, GAME_SPEED, MINING_RATE_MS, GAS_MINE_RATE, STONE_MINE_RATE, BLOCK_DEPTH, TELEPORT_RANGE } from './main/constants'
 import IGameFighter from './bots/contracts/IGameFighter'
 import { XY, xy } from './main/XY'
 import LaserShot from './bots/LaserShot'
@@ -24,8 +24,13 @@ import { createGroundRocks, damagePlayerOnGroundRocks } from './main/GroundRocks
 import { randomizeGroundTiles } from './main/GroundTiles'
 import MainMenu from './main/MainMenu'
 import PauseMenu from './main/PauseMenu'
+import QuotaMenu from './main/QuotaMenu'
+import MineralDeposit from './main/MineralDeposit'
+import { randomMineralPosition, startingPositions } from './main/WorldLayout'
 
 document.body.style.backgroundColor = MyColors.toCssHex(MyColors.black)
+
+const DEBUG_MODE = import.meta.env.DEV && import.meta.env.VITE_GAME_DEBUG === "true"
 
 export default class MainScene extends Phaser.Scene {
     player!: Player
@@ -34,7 +39,6 @@ export default class MainScene extends Phaser.Scene {
     robots!: ModularRobots
     lasers: LaserShot[] = []
     playerBase!: PlayerBase
-    cosmoriteOre!: HPImage
     mineSites: HPImage[] = []
     mainStats!: MainStats
     readonly chat = new PublicChat()
@@ -151,10 +155,13 @@ export default class MainScene extends Phaser.Scene {
 
         this.createGround()
 
-        this.createPlayer()
-        this.groundRocks = createGroundRocks(this, this.ground)
+        const start = startingPositions(this.ground.getBounds(), DEBUG_MODE, this.textures.get("structure-base").get().height)
+        this.createPlayer(start.player.x, start.player.y)
+        const clearAreas = [start.base, start.player]
+        if (DEBUG_MODE) clearAreas.push(xy(GameConstants.game.initialOreX, GameConstants.game.initialOreY))
+        this.groundRocks = createGroundRocks(this, this.ground, clearAreas)
 
-        this.createBase(BASE_POS.x, BASE_POS.y)
+        this.createBase(start.base.x, start.base.y)
 
         this.robots = new ModularRobots(this)
 
@@ -163,9 +170,11 @@ export default class MainScene extends Phaser.Scene {
             this.controls.onNonButtonClick(pointer)
         })
         
-        this.createOre(GameConstants.game.initialOreX, GameConstants.game.initialOreY)
+        for (let i = 0; i < start.mineralCount; i++) {
+            this.createOre(DEBUG_MODE)
+        }
         this.robotCache = new RobotCache(this, () => this.GUI.showSaveWarning())
-        if (!this.robotCache.load()) this.robots.debug_createRobot()
+        if (!this.robotCache.load() && start.starterRobot) this.robots.debug_createRobot()
         const saveRobots = () => this.robotCache.save()
         const saveWhenHidden = () => {
             if (document.visibilityState === "hidden") saveRobots()
@@ -192,7 +201,7 @@ export default class MainScene extends Phaser.Scene {
         this.events.once("shutdown", () => this.events.off("resume", resumeGame))
     }
 
-    pauseGame() {
+    pauseGame(menu: "PauseMenu" | "QuotaMenu" = "PauseMenu") {
         if (this.paused) return
         this.paused = true
         this.GUI.setPaused(true)
@@ -200,7 +209,7 @@ export default class MainScene extends Phaser.Scene {
         if (movementControls) movementControls.hidden = true
         this.input.keyboard?.resetKeys()
         for (const sound of [this.drillSound, this.walkSound, this.robotMoveSound]) sound.pause()
-        this.scene.launch("PauseMenu")
+        this.scene.launch(menu)
         this.scene.pause()
     }
 
@@ -237,10 +246,13 @@ export default class MainScene extends Phaser.Scene {
         randomizeGroundTiles(this, this.ground)
     }
 
-    createOre(x = 0, y = 0) {
-        const ore = new HPImage(this, x, y, COSMORITE_ORE, false)
-            .setImmovable(true)
-        this.cosmoriteOre = ore
+    createOre(debug = false) {
+        const ore: MineralDeposit = new MineralDeposit(this, GameConstants.game.initialOreX, GameConstants.game.initialOreY, () =>
+            debug
+                ? xy(Math.random() * TELEPORT_RANGE, Math.random() * TELEPORT_RANGE)
+                : randomMineralPosition(this.ground.getBounds(), ore.displayWidth, ore.displayHeight)
+        ).setImmovable(true)
+        if (!debug) ore.randomTeleport()
         this.mineSites.push(ore)
         
         this.physics.add.collider(this.player, ore, () => {
@@ -262,11 +274,11 @@ export default class MainScene extends Phaser.Scene {
         return nearest
     }
 
-    createPlayer() {
+    createPlayer(x: number, y: number) {
         this.player = new Player(
             this,
-            GameConstants.game.initialPlayerX,
-            GameConstants.game.initialPlayerY,
+            x,
+            y,
             'player/down-f0'
         )
     }
@@ -288,7 +300,7 @@ export default class MainScene extends Phaser.Scene {
         const playerWalking = this.controls.updateMovement(GAME_SPEED)
         this.player.updateDepth()
         damagePlayerOnGroundRocks(this, this.groundRocks, playerWalking, delta)
-        if (this.controls.spaceJustDown()) {
+        if (DEBUG_MODE && this.controls.spaceJustDown()) {
             this.debug_shootAllLasers()
         }
 
@@ -313,7 +325,7 @@ export default class MainScene extends Phaser.Scene {
         for (const site of this.mineSites) {
             if (!site.isOverlapped) continue
             if (site.isDead()) {
-                site.randomTeleport(800)
+                site.randomTeleport()
                 site.respawn()
             } else {
                 const minedAmount = (MINING_RATE_MS * delta)/1000
@@ -406,15 +418,6 @@ export default class MainScene extends Phaser.Scene {
     public debug_summonBlock(sourceImage: HPImage, pointer: Phaser.Input.Pointer) {
         summonFactoryBlock(this, sourceImage, pointer)
     }
-    public debug_summonRobot() {
-        let newRobot = this.robots.get(0).deepCopy(200,200)
-        newRobot.addEnemyCollider(this.player)
-        this.robots.push(newRobot)
-    }
-    debug_getMineSiteXY() {
-        return this.cosmoriteOre.getPosition()
-    }
-
 }
 
 const config: Phaser.Types.Core.GameConfig = {
@@ -438,7 +441,7 @@ const config: Phaser.Types.Core.GameConfig = {
         mode: Phaser.Scale.FIT,
         autoCenter: Phaser.Scale.CENTER_BOTH
     },
-    scene: [MainMenu, MainScene, PauseMenu]
+    scene: [MainMenu, MainScene, PauseMenu, QuotaMenu]
 }
 
 new Phaser.Game(config)

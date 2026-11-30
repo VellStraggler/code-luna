@@ -15,11 +15,12 @@ vi.mock("phaser", () => ({
 
 import { createGroundRocks, damagePlayerOnGroundRocks } from "../main/GroundRocks"
 import { randomizeGroundTiles } from "../main/GroundTiles"
+import { randomMineralPosition, startingPositions } from "../main/WorldLayout"
 import GameConstants, { BASE_POS } from "../main/constants"
 
 afterEach(() => vi.restoreAllMocks())
 
-function createGround() {
+function createGround(debug = false) {
     const rocks: { x: number, y: number, key: string, depth: number }[] = []
     const group = {
         create(x: number, y: number, key: string) {
@@ -40,8 +41,11 @@ function createGround() {
         frame: { width: 64, height: 64 },
         getBounds: () => ({ left: -1000, top: -1000, right: 1000, bottom: 1000 })
     }
-    const result = createGroundRocks(scene, ground)
-    return { rocks, group, result, scene, player, ground }
+    const start = startingPositions(ground.getBounds(), debug, 48)
+    const clearAreas: { x: number, y: number }[] = [start.base, start.player]
+    if (debug) clearAreas.push({ x: GameConstants.game.initialOreX, y: GameConstants.game.initialOreY })
+    const result = createGroundRocks(scene, ground, clearAreas)
+    return { rocks, group, result, scene, player, ground, clearAreas }
 }
 
 describe("ground rocks", () => {
@@ -109,12 +113,7 @@ describe("ground rocks", () => {
     })
 
     it("keeps starting areas clear without registering blocking collisions", () => {
-        const { rocks, scene, group, result } = createGround()
-        const clearAreas = [
-            BASE_POS,
-            { x: GameConstants.game.initialPlayerX, y: GameConstants.game.initialPlayerY },
-            { x: GameConstants.game.initialOreX, y: GameConstants.game.initialOreY }
-        ]
+        const { rocks, scene, group, result, clearAreas } = createGround()
         for (const rock of rocks) {
             for (const point of clearAreas) {
                 const dx = Math.max(Math.abs(rock.x - point.x) - 32, 0)
@@ -126,6 +125,46 @@ describe("ground rocks", () => {
         expect(result).toBe(group)
         expect(scene.physics.add.collider).not.toHaveBeenCalled()
         expect(scene.addWorldObject).toHaveBeenCalledTimes(rocks.length)
+    })
+
+    describe("world starting layout", () => {
+        const bounds = { left: -2500, right: 2500, top: -1900, bottom: 3100 }
+
+        it("places the base at the map center and the player at its steps", () => {
+            const start = startingPositions(bounds, false, 48)
+            expect([start.base.x, start.base.y]).toEqual([0, 600])
+            expect(start.player.x).toBe(start.base.x)
+            expect(start.player.y).toBe(start.base.y + 24 + GameConstants.player.bodyHeight / 2 + 1)
+            expect(start.mineralCount).toBe(5)
+            expect(start.starterRobot).toBe(false)
+        })
+
+        it("preserves the original debug spawn positions and rock clearances", () => {
+            const start = startingPositions(bounds, true, 48)
+            expect([start.base.x, start.base.y]).toEqual([BASE_POS.x, BASE_POS.y])
+            expect([start.player.x, start.player.y]).toEqual([400, 350])
+            expect(start.mineralCount).toBe(1)
+            expect(start.starterRobot).toBe(true)
+            const { rocks, clearAreas } = createGround(true)
+            for (const rock of rocks) {
+                for (const point of clearAreas) {
+                    const dx = Math.max(Math.abs(rock.x - point.x) - 32, 0)
+                    const dy = Math.max(Math.abs(rock.y - point.y) - 32, 0)
+                    expect(Math.hypot(dx, dy)).toBeGreaterThanOrEqual(GameConstants.ground.rockSpawnClearance)
+                }
+            }
+        })
+
+        it("samples mineral positions across the whole ground while keeping sprites inside it", () => {
+            const random = vi.spyOn(Math, "random").mockReturnValueOnce(0).mockReturnValueOnce(0)
+                .mockReturnValueOnce(0.999999).mockReturnValueOnce(0.999999)
+            const first = randomMineralPosition(bounds, 16, 16)
+            const last = randomMineralPosition(bounds, 16, 16)
+            expect([first.x, first.y]).toEqual([-2492, -1892])
+            expect(last.x).toBeCloseTo(2492, 1)
+            expect(last.y).toBeCloseTo(3092, 1)
+            expect(random).toHaveBeenCalledTimes(4)
+        })
     })
 
     it("rolls once per walking frame on rocks and scales hits to the requested average rate", () => {

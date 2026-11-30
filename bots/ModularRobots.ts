@@ -153,12 +153,6 @@ export default class ModularRobots {
         return this.robots[i]
     }
 
-    debug_moveAllRobots(x:number, y:number) {
-        for(const robot of this.scene.robots) {
-            robot.setGoal(xy(robot.getPosition().x + x, robot.getPosition().y + y))
-        }
-    }
-
     debug_createRobot(): ModularRobot {
         let robot = ModularRobot.create(this.scene, 400, 300, BlockDefinition.sleek)
             .addPart(PartDefinition.partDrill)

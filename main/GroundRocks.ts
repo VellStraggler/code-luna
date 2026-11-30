@@ -1,18 +1,15 @@
 import * as Phaser from "phaser"
 import type MainScene from "../CodeLuna"
-import GameConstants, { BASE_POS } from "./constants"
+import GameConstants from "./constants"
 
-export function createGroundRocks(scene: MainScene, ground: Phaser.GameObjects.TileSprite) {
+export function createGroundRocks(
+    scene: MainScene, ground: Phaser.GameObjects.TileSprite, clearAreas: { x: number, y: number }[]
+) {
     const bounds = ground.getBounds()
     const tileWidth = ground.frame.width
     const tileHeight = ground.frame.height
     const random = new Phaser.Math.RandomDataGenerator([String(GameConstants.ground.rockSeed)])
     const rocks = scene.physics.add.staticGroup()
-    const clearAreas = [
-        BASE_POS,
-        { x: GameConstants.game.initialPlayerX, y: GameConstants.game.initialPlayerY },
-        { x: GameConstants.game.initialOreX, y: GameConstants.game.initialOreY }
-    ]
     const clearance = GameConstants.ground.rockSpawnClearance
 
     for (let y = bounds.top; y + tileHeight <= bounds.bottom; y += tileHeight) {

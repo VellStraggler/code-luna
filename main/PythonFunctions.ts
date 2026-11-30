@@ -274,7 +274,11 @@ export default class PythonFunctions {
             place: (x, y, index = 0) => robot.place(number(x, "place"), number(y, "place"), number(index, "place")),
             weld: () => { robot.weld(); return null },
             shoot: (x, y) => { scene.shootAtPosition(robot, xy(number(x, "shoot"), number(y, "shoot"))); return null },
-            goToMine: () => { robot.setGoal(scene.debug_getMineSiteXY()); return null },
+            goToMine: () => {
+                const site = scene.getNearestMineSite(robot.getPosition())
+                if (site) robot.setGoal(site.getPosition())
+                return null
+            },
             goHome: () => { robot.setGoal(scene.playerBase.getPosition()); return null }
         }
     }

@@ -2,6 +2,7 @@ import * as Phaser from "phaser"
 import GameConstants, { WINDOW, WINDOW_HALF } from "./constants"
 import MyColors from "./MyColors"
 import RobotCache from "./RobotCache"
+import { addMenuButton, addMenuTitle } from "./MenuUI"
 
 const SUN_RADIUS = 80
 const SUN_TRAVEL_MS = 5000
@@ -53,12 +54,7 @@ export default class MainMenu extends Phaser.Scene {
         this.planet = this.add.circle(WINDOW.x * 0.8, WINDOW_HALF.y + BUTTON_HEIGHT, PLANET_RADIUS, MyColors.blue)
         this.sunElapsed = 0
         this.sun = this.add.circle(-SUN_RADIUS, WINDOW_HALF.y, SUN_RADIUS, MyColors.white).setDepth(-1)
-        this.add.text(WINDOW_HALF.x, WINDOW_HALF.y - 100, "Code Luna", {
-            fontFamily: "monospace",
-            fontSize: "48px",
-            color: MyColors.toCssHex(MyColors.white),
-            fontStyle: "bold"
-        }).setOrigin(0.5)
+        addMenuTitle(this, "Code Luna")
         this.add.text(WINDOW.x - 10, WINDOW.y - 10, "made by Soulwell Studios © 2026", {
             fontFamily: "monospace",
             fontSize: `${GameConstants.ui.buttonFontSize}px`,
@@ -75,14 +71,14 @@ export default class MainMenu extends Phaser.Scene {
         const summary = RobotCache.summary()
         if (summary) {
             const progress = Number(summary.gasToShip.toFixed(GameConstants.toolbar.statPrecision))
-            this.button(
+            addMenuButton(this,
                 `Continue (${progress}/${GameConstants.game.gasQuota}, ${summary.robots} robots)`,
                 WINDOW_HALF.y,
                 () => this.start()
             )
         }
 
-        this.button("Start New", WINDOW_HALF.y + (summary ? 60 : 0), () => {
+        addMenuButton(this, "Start New", WINDOW_HALF.y + (summary ? 60 : 0), () => {
             if (this.starting) return
             try {
                 RobotCache.clear()
@@ -137,18 +133,4 @@ export default class MainMenu extends Phaser.Scene {
         this.scene.start("MainScene")
     }
 
-    private button(label: string, y: number, onClick: () => void) {
-        const background = this.add.rectangle(WINDOW_HALF.x, y, 360, BUTTON_HEIGHT, MyColors.green, 0.6)
-            .setStrokeStyle(1, MyColors.white)
-        this.add.text(WINDOW_HALF.x, y, label, {
-            fontFamily: "monospace",
-            fontSize: `${GameConstants.ui.defaultFontSize}px`,
-            color: MyColors.toCssHex(MyColors.white),
-            fontStyle: "bold"
-        }).setOrigin(0.5)
-        background.setInteractive({ useHandCursor: true })
-            .on("pointerover", () => background.setStrokeStyle(3, MyColors.white))
-            .on("pointerout", () => background.setStrokeStyle(1, MyColors.white))
-            .on("pointerdown", onClick)
-    }
 }

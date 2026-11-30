@@ -34,6 +34,7 @@ export default class GUI {
     private launchText!: Phaser.GameObjects.Text
     private launchCountdown!: HTMLDivElement
     private launchInProgress = false
+    private quotaAnnouncementPending = false
     private launchControls: Phaser.GameObjects.GameObject[] = []
     private launchHold: {
         pointer?: Phaser.Input.Pointer
@@ -509,7 +510,6 @@ export default class GUI {
             .html-monitor { font-size:${GameConstants.ui.defaultFontSize}px; }
             .html-monitor-panel { position:absolute;box-sizing:border-box;padding:${GUI_MARGIN}px;background:${MyColors.toCssHex(MyColors.green)}99;border:2px solid ${MyColors.toCssHex(MyColors.white)};overflow:hidden; }
             .html-monitor button { color:${MyColors.toCssHex(MyColors.white)};font:inherit; }
-            .html-monitor .monitor-action { display:block;width:100%;margin:0 0 3px;padding:2px 4px;text-align:left;background:${MyColors.toCssHex(MyColors.darkGreen)};border:1px solid ${MyColors.toCssHex(MyColors.white)};cursor:pointer; }
             .html-monitor .monitor-launch { margin-top:10px; }
             .html-monitor .monitor-launch-row { display:flex;gap:6px;align-items:center;margin-top:5px; }
             .html-monitor .monitor-small-button { min-width:18px;min-height:18px;padding:0 2px;background:${MyColors.toCssHex(MyColors.darkGreen)};border:1px solid ${MyColors.toCssHex(MyColors.white)};cursor:pointer; }
@@ -693,28 +693,6 @@ export default class GUI {
     private initHTMLMonitorContent() {
         this.baseMonitorContent = document.createElement("div")
         this.baseMonitorContent.style.display = "none"
-        const action = (label: string, callback: () => void) => {
-            const button = document.createElement("button")
-            button.type = "button"
-            button.className = "monitor-action"
-            button.textContent = label
-            button.addEventListener("pointerdown", event => event.stopPropagation())
-            button.addEventListener("click", event => {
-                event.stopPropagation()
-                callback()
-            })
-            this.baseMonitorContent.append(button)
-        }
-        action(GameConstants.text.buildBot, () => this.scene.debug_summonRobot())
-        const distance = GameConstants.game.debugRobotMoveDistance
-        action(GameConstants.text.robotMoveUp.replace("{distance}", String(distance)),
-            () => this.scene.robots.debug_moveAllRobots(0, -distance))
-        action(GameConstants.text.robotMoveDown.replace("{distance}", String(distance)),
-            () => this.scene.robots.debug_moveAllRobots(0, distance))
-        action(GameConstants.text.robotMoveLeft.replace("{distance}", String(distance)),
-            () => this.scene.robots.debug_moveAllRobots(-distance, 0))
-        action(GameConstants.text.robotMoveRight.replace("{distance}", String(distance)),
-            () => this.scene.robots.debug_moveAllRobots(distance, 0))
         const launch = document.createElement("div")
         launch.className = "monitor-launch"
         const gas = document.createElement("div")
@@ -944,15 +922,6 @@ export default class GUI {
 
     private initCommandGUI() {
         this.baseGUI = new UIColumn(this.scene, GUI_MARGIN, GUI_MARGIN, false)
-            .addButtonLine(GameConstants.text.buildBot, () => {this.scene.debug_summonRobot()})
-            .addButtonLine(GameConstants.text.robotMoveUp.replace("{distance}", String(GameConstants.game.debugRobotMoveDistance)),
-                () => {this.scene.robots.debug_moveAllRobots(0,-GameConstants.game.debugRobotMoveDistance)})
-            .addButtonLine(GameConstants.text.robotMoveDown.replace("{distance}", String(GameConstants.game.debugRobotMoveDistance)),
-                () => {this.scene.robots.debug_moveAllRobots(0,GameConstants.game.debugRobotMoveDistance)})
-            .addButtonLine(GameConstants.text.robotMoveLeft.replace("{distance}", String(GameConstants.game.debugRobotMoveDistance)),
-                () => {this.scene.robots.debug_moveAllRobots(-GameConstants.game.debugRobotMoveDistance,0)})
-            .addButtonLine(GameConstants.text.robotMoveRight.replace("{distance}", String(GameConstants.game.debugRobotMoveDistance)),
-                () => {this.scene.robots.debug_moveAllRobots(GameConstants.game.debugRobotMoveDistance,0)})
         const y = this.baseGUI.latestY + 10
         this.launchText = this.scene.add.text(
             GUI_MARGIN, y, "", {
@@ -1115,7 +1084,8 @@ export default class GUI {
 
     private deployRocket() {
         const amount = this.launchAmount
-        if (this.launchInProgress || amount <= 0 || this.mainStats.getGas() < amount + GameConstants.game.launchGasCost) {
+        if (this.launchInProgress || this.quotaAnnouncementPending || amount <= 0 ||
+            this.mainStats.getGas() < amount + GameConstants.game.launchGasCost) {
             this.scene.cancelAction()
             return
         }
@@ -1125,7 +1095,7 @@ export default class GUI {
         this.mainStats.incGas(-(amount + GameConstants.game.launchGasCost))
         this.launchAmount = 0
         const bounds = this.scene.playerBase.getBounds()
-        const rocket = this.scene.add.image(bounds.left, bounds.top, "rocket")
+        const rocket = this.scene.add.image(bounds.left + bounds.width / 4, bounds.top, "rocket")
         this.scene.addWorldObject(rocket)
         this.launchCountdown.hidden = false
         this.launchCountdown.style.transform = "translate(-50%, -50%)"
@@ -1139,16 +1109,33 @@ export default class GUI {
                 targets: rocket,
                 y: rocket.y - GameConstants.game.rocketLaunchHeightBlocks * BLOCK_RES,
                 alpha: 0,
-                duration: 4000,
+                duration: GameConstants.game.rocketLaunchDurationMs,
                 onComplete: () => {
+                    const previousGas = this.mainStats.gasToShip
                     this.mainStats.gasToShip += amount
                     rocket.destroy()
+                    if (previousGas < GameConstants.game.gasQuota && this.mainStats.gasToShip >= GameConstants.game.gasQuota) {
+                        this.quotaAnnouncementPending = true
+                        if (!this.launchInProgress) this.showQuotaAnnouncement()
+                    }
                 }
             })
         })
         this.scene.time.delayedCall(4000, () => {
             this.launchCountdown.hidden = true
             this.launchInProgress = false
+            if (this.quotaAnnouncementPending) this.showQuotaAnnouncement()
+        })
+    }
+
+    private showQuotaAnnouncement() {
+        this.launchCountdown.textContent = "Quota has been met."
+        this.launchCountdown.style.transform = "translate(-50%, -50%) scale(0.75)"
+        this.launchCountdown.hidden = false
+        this.scene.time.delayedCall(5000, () => {
+            this.launchCountdown.hidden = true
+            this.quotaAnnouncementPending = false
+            this.scene.pauseGame("QuotaMenu")
         })
     }
 

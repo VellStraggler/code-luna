@@ -53,6 +53,7 @@ vi.mock("phaser", () => {
 vi.mock("../bots/ModularRobot", () => ({ default: class {} }))
 
 import ModularBlock from "../bots/parts-and-blocks/ModularBlock"
+import MineralDeposit from "../main/MineralDeposit"
 import WheelBlock from "../bots/parts-and-blocks/WheelBlock"
 import { BlockDefinition } from "../bots/parts-and-blocks/BlockDefinition"
 import { PartDefinition } from "../bots/parts-and-blocks/PartDefinition"
@@ -124,6 +125,16 @@ import { Physics } from "phaser"
 const PhaserImage = Physics.Arcade.Image
 
 describe("block shadows", () => {
+    it("respawns a depleted mineral deposit at its next world position", () => {
+        const { scene } = createScene()
+        const nextPosition = vi.fn(() => xy(-500, 300))
+        const deposit = new MineralDeposit(scene, 10, 20, nextPosition)
+        deposit.takeDamage(100)
+        expect([deposit.x, deposit.y]).toEqual([-500, 300])
+        expect(deposit.isDead()).toBe(false)
+        expect(nextPosition).toHaveBeenCalledOnce()
+    })
+
     it("anchors the box shadow to the block's bottom left and keeps it when textures change", () => {
         vi.spyOn(ModularBlock.prototype, "resetHP").mockImplementation(() => {})
         vi.spyOn(ModularBlock.prototype, "updateFreshness").mockImplementation(() => {})

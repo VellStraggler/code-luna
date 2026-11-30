@@ -63,6 +63,13 @@ function createToolbar() {
 }
 
 describe("handbook toolbar", () => {
+    it("does not add robot spawning or movement commands to the base monitor", () => {
+        const { gui } = createToolbar()
+        gui.launchControls = []
+        gui.initCommandGUI()
+        expect(gui.baseGUI.list).toHaveLength(0)
+    })
+
     it("hides HTML overlays and clears held actions while paused", () => {
         const { gui } = createToolbar()
         gui.closeMonitor = vi.fn()
@@ -128,10 +135,11 @@ describe("handbook toolbar", () => {
             const callbacks = new Map<number, () => void>()
             const rocket = { y: 100, destroy: vi.fn() }
             const scene: any = {
-                playerBase: { getBounds: () => ({ left: 10, top: 100 }) },
+                playerBase: { getBounds: () => ({ left: 10, top: 100, width: 48 }) },
                 add: { image: vi.fn(() => rocket) },
                 addWorldObject: vi.fn(),
                 cancelAction: vi.fn(),
+                pauseGame: vi.fn(),
                 time: { delayedCall: (delay: number, callback: () => void) => callbacks.set(delay, callback) },
                 tweens: { add: vi.fn() }
             }
@@ -149,6 +157,7 @@ describe("handbook toolbar", () => {
         it("counts down in place before launching and credits the payload on departure", () => {
             const { gui, scene, rocket, callbacks } = createLaunch()
             gui.deployRocket()
+            expect(scene.add.image).toHaveBeenCalledWith(22, 100, "rocket")
             expect(gui.mainStats.incGas).toHaveBeenCalledWith(-(20 + GameConstants.game.launchGasCost))
             expect(gui.launchCountdown).toEqual({
                 hidden: false, textContent: "3...        ", style: { transform: "translate(-50%, -50%)" }
@@ -164,6 +173,7 @@ describe("handbook toolbar", () => {
             expect(gui.launchCountdown.textContent).toBe("Lift-off")
             expect(gui.launchCountdown.style.transform).toBe("translate(-50%, -50%) scale(0.75)")
             expect(scene.tweens.add).toHaveBeenCalledOnce()
+            expect(scene.tweens.add.mock.calls[0][0].duration).toBeGreaterThan(4000)
             expect(gui.mainStats.gasToShip).toBe(0)
             scene.tweens.add.mock.calls[0][0].onComplete()
             expect(gui.mainStats.gasToShip).toBe(20)
@@ -193,6 +203,49 @@ describe("handbook toolbar", () => {
             expect(gui.mainStats.incGas).toHaveBeenCalledOnce()
             expect(scene.add.image).toHaveBeenCalledOnce()
             expect(scene.cancelAction).toHaveBeenCalledTimes(3)
+        })
+
+        it("announces reaching the quota once and opens the completion menu after five seconds", () => {
+            const { gui, scene, callbacks } = createLaunch()
+            gui.mainStats.gasToShip = GameConstants.game.gasQuota - 20
+            gui.deployRocket()
+            callbacks.get(3000)!()
+            callbacks.get(4000)!()
+            scene.tweens.add.mock.calls[0][0].onComplete()
+            expect(gui.launchCountdown.textContent).toBe("Quota has been met.")
+            expect(gui.launchCountdown.hidden).toBe(false)
+            gui.launchAmount = 20
+            gui.deployRocket()
+            expect(scene.add.image).toHaveBeenCalledOnce()
+            expect(scene.pauseGame).not.toHaveBeenCalled()
+            callbacks.get(5000)!()
+            expect(gui.launchCountdown.hidden).toBe(true)
+            expect(scene.pauseGame).toHaveBeenCalledExactlyOnceWith("QuotaMenu")
+
+            gui.deployRocket()
+            callbacks.get(3000)!()
+            callbacks.get(4000)!()
+            scene.tweens.add.mock.calls[1][0].onComplete()
+            expect(gui.launchCountdown.hidden).toBe(true)
+            expect(scene.pauseGame).toHaveBeenCalledOnce()
+        })
+
+        it("waits for an overlapping countdown before announcing the quota", () => {
+            const { gui, scene, callbacks } = createLaunch()
+            gui.mainStats.gasToShip = GameConstants.game.gasQuota - 20
+            gui.deployRocket()
+            callbacks.get(3000)!()
+            callbacks.get(4000)!()
+            gui.launchAmount = 20
+            gui.deployRocket()
+            scene.tweens.add.mock.calls[0][0].onComplete()
+            expect(gui.launchCountdown.textContent).toBe("3...        ")
+            expect(callbacks.has(5000)).toBe(false)
+            callbacks.get(3000)!()
+            callbacks.get(4000)!()
+            expect(gui.launchCountdown.textContent).toBe("Quota has been met.")
+            callbacks.get(5000)!()
+            expect(scene.pauseGame).toHaveBeenCalledExactlyOnceWith("QuotaMenu")
         })
     })
 

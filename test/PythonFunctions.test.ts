@@ -28,6 +28,27 @@ describe("robot chat commands", () => {
         expect(read.chat.getText).not.toHaveBeenCalled()
     })
 
+    describe("mining navigation", () => {
+        it("directs the robot to the nearest deposit and handles no available deposit", () => {
+            const position = { x: 10, y: 20 }
+            const target = { x: -50, y: 100 }
+            const site = { getPosition: () => target }
+            const robot = { getPosition: () => position, setGoal: vi.fn() }
+            const scene = { getNearestMineSite: vi.fn(() => site as typeof site | null) }
+            const program = new PythonFunctions(scene as unknown as MainScene, robot as unknown as ModularRobot)
+            const run = () => {
+                program.run([{ name: "main", body: "goToMine()" }], "main", () => {})
+                program.update(16)
+            }
+            run()
+            expect(scene.getNearestMineSite).toHaveBeenCalledWith(position)
+            expect(robot.setGoal).toHaveBeenCalledExactlyOnceWith(target)
+            scene.getNearestMineSite.mockReturnValue(null)
+            run()
+            expect(robot.setGoal).toHaveBeenCalledOnce()
+        })
+    })
+
     describe("robot ID", () => {
         it("returns the current robot's numeric ID for use in expressions and chat", () => {
             const result = runProgram(true, "id = getId()\nif id == 42:\n    print(id)", 42)
