@@ -67,7 +67,11 @@ export default class ModularBlock extends BaseGameItem {
     }
 
     protected getFreshnessSources(): Phaser.GameObjects.Image[] {
-        return [...this.visuals.faces, ...this.modularParts.map(part => this.visuals.partImage(part.image))]
+        return [
+            ...(this.blockType === BlockDefinition.wheel ? [] : [this.image]),
+            ...this.visuals.faces,
+            ...this.modularParts.map(part => this.visuals.partImage(part.image))
+        ]
     }
 
     public updateFreshness() {

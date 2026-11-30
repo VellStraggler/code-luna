@@ -4,7 +4,6 @@ import type HPImage from "../../main/HPImage"
 import MyColors from "../../main/MyColors"
 
 const FRONT_HEIGHT_SCALE = 0.4
-const TOP_HEIGHT_SCALE = 0.9
 
 export default class BlockVisuals {
     readonly layer: Phaser.GameObjects.Layer
@@ -72,7 +71,7 @@ export default class BlockVisuals {
                 .setScale(source.scaleX, source.scaleY * FRONT_HEIGHT_SCALE)
                 .setVisible(source.visible)
             this.topContainer.setPosition(source.x, bottom - rotatedHeight(this.front) * this.frontContainer.scaleY)
-                .setScale(source.scaleX, source.scaleY * TOP_HEIGHT_SCALE)
+                .setScale(source.scaleX, source.scaleY)
                 .setVisible(source.visible)
             partOffsetY = this.topContainer.y - rotatedHeight(this.top) * this.topContainer.scaleY / 2 - source.y
         }

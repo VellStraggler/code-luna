@@ -25,12 +25,15 @@ export default class GUI {
     public hud!: UIColumn
     private quota!: UIColumn
     private menuButton!: Phaser.GameObjects.Text
+    private menuButtonElement!: HTMLButtonElement
     private chatPanel!: RobotChatPanel
     private baseArrow!: Phaser.GameObjects.Graphics
     private handbook!: Handbook
     private handbookInFront = false
     private launchAmount = 0
     private launchText!: Phaser.GameObjects.Text
+    private launchCountdown!: HTMLDivElement
+    private launchInProgress = false
     private launchControls: Phaser.GameObjects.GameObject[] = []
     private launchHold: {
         pointer?: Phaser.Input.Pointer
@@ -91,6 +94,7 @@ export default class GUI {
         this.initCommandGUI()
         this.initCpuGUI()
         this.initHTMLMonitorContent()
+        this.initLaunchCountdown()
         this.factoryGUI = new FactoryGUI(this.scene, this.monitorPanels[0])
         this.robotFunctionEditor = new RobotFunctionEditor(this.scene, () => this.bringMonitorForward())
         this.handbook = new Handbook(this.scene, () => this.bringBookForward(), () => this.closeBook())
@@ -163,14 +167,8 @@ export default class GUI {
             color: MyColors.toCssHex(MyColors.white),
             backgroundColor: MyColors.toCssHex(MyColors.darkGreen),
             padding: { x: 10, y: 6 }
-        }).setOrigin(1, 0).setScrollFactor(0).setDepth(GUI_DEPTH)
-            .setInteractive({ useHandCursor: true })
-            .on("pointerdown", (
-                _pointer: Phaser.Input.Pointer, _x: number, _y: number, event: Phaser.Types.Input.EventData
-            ) => {
-                event.stopPropagation()
-                this.scene.pauseGame()
-            })
+        }).setOrigin(1, 0).setScrollFactor(0).setDepth(GUI_DEPTH).setVisible(false)
+        this.initMenuButton()
         this.quota = new UIColumn(this.scene, this.menuButton.x - this.menuButton.width - TEXT_SPACING,
             TEXT_SPACING, true, "right")
             .addFormattedStatLine(() =>
@@ -178,6 +176,48 @@ export default class GUI {
                 GameConstants.ui.quotaFontSize
             )
         this.baseArrow = this.scene.add.graphics().setScrollFactor(0).setDepth(GUI_DEPTH - 1)
+    }
+
+    private initMenuButton() {
+        this.menuButtonElement = document.createElement("button")
+        this.menuButtonElement.type = "button"
+        this.menuButtonElement.className = "menu-button"
+        this.menuButtonElement.textContent = "Menu"
+        Object.assign(this.menuButtonElement.style, {
+            position: "fixed",
+            zIndex: "10",
+            boxSizing: "border-box",
+            width: `${this.menuButton.width}px`,
+            height: `${this.menuButton.height}px`,
+            transformOrigin: "top left",
+            border: `${GameConstants.chat.outlineWidth}px solid ${MyColors.toCssHex(GameConstants.chat.outlineColor)}`,
+            background: MyColors.toCssHex(MyColors.darkGreen),
+            color: MyColors.toCssHex(MyColors.white),
+            font: `${GameConstants.ui.defaultFontSize}px monospace`,
+            cursor: "pointer"
+        })
+        this.menuButtonElement.addEventListener("pointerdown", event => event.stopPropagation())
+        this.menuButtonElement.addEventListener("click", event => {
+            event.stopPropagation()
+            this.scene.pauseGame()
+        })
+        document.body.append(this.menuButtonElement)
+        const position = () => {
+            const canvas = this.scene.game.canvas.getBoundingClientRect()
+            const scaleX = canvas.width / this.scene.scale.gameSize.width
+            const scaleY = canvas.height / this.scene.scale.gameSize.height
+            Object.assign(this.menuButtonElement.style, {
+                left: `${canvas.left + (this.menuButton.x - this.menuButton.width) * scaleX}px`,
+                top: `${canvas.top + this.menuButton.y * scaleY}px`,
+                transform: `scale(${scaleX}, ${scaleY})`
+            })
+        }
+        position()
+        window.addEventListener("resize", position)
+        this.scene.events.once("shutdown", () => {
+            window.removeEventListener("resize", position)
+            this.menuButtonElement.remove()
+        })
     }
 
     private hideAll() {
@@ -968,6 +1008,7 @@ export default class GUI {
             this.resourceTransferHold = null
         }
         this.chatPanel.element.hidden = paused
+        this.menuButtonElement.hidden = paused
     }
 
     public closeRobotGUI() {
@@ -1041,6 +1082,25 @@ export default class GUI {
         this.launchAmount = next
     }
 
+    private initLaunchCountdown() {
+        this.launchCountdown = document.createElement("div")
+        Object.assign(this.launchCountdown.style, {
+            position: "fixed",
+            left: "50%",
+            top: "50%",
+            transform: "translate(-50%, -50%)",
+            zIndex: "10003",
+            pointerEvents: "none",
+            whiteSpace: "pre",
+            font: "bold clamp(28px, 7vw, 64px) monospace",
+            color: MyColors.toCssHex(MyColors.white),
+            textShadow: "0 0 4px black"
+        })
+        this.launchCountdown.hidden = true
+        document.body.append(this.launchCountdown)
+        this.scene.events.once("shutdown", () => this.launchCountdown.remove())
+    }
+
     private updateLaunchHold() {
         const hold = this.launchHold
         if (!hold) return
@@ -1055,24 +1115,40 @@ export default class GUI {
 
     private deployRocket() {
         const amount = this.launchAmount
-        if (amount <= 0 || this.mainStats.getGas() < amount + GameConstants.game.launchGasCost) {
+        if (this.launchInProgress || amount <= 0 || this.mainStats.getGas() < amount + GameConstants.game.launchGasCost) {
             this.scene.cancelAction()
             return
         }
+        this.launchInProgress = true
+        this.closeMonitor()
+        if (this.handbook.isVisible) this.closeBook()
         this.mainStats.incGas(-(amount + GameConstants.game.launchGasCost))
         this.launchAmount = 0
         const bounds = this.scene.playerBase.getBounds()
         const rocket = this.scene.add.image(bounds.left, bounds.top, "rocket")
         this.scene.addWorldObject(rocket)
-        this.scene.tweens.add({
-            targets: rocket,
-            y: rocket.y - GameConstants.game.rocketLaunchHeightBlocks * BLOCK_RES,
-            alpha: 0,
-            duration: 4000,
-            onComplete: () => {
-                this.mainStats.gasToShip += amount
-                rocket.destroy()
-            }
+        this.launchCountdown.hidden = false
+        this.launchCountdown.style.transform = "translate(-50%, -50%)"
+        this.launchCountdown.textContent = "3...        "
+        this.scene.time.delayedCall(1000, () => { this.launchCountdown.textContent = "3...2...    " })
+        this.scene.time.delayedCall(2000, () => { this.launchCountdown.textContent = "3...2...1..." })
+        this.scene.time.delayedCall(3000, () => {
+            this.launchCountdown.textContent = "Lift-off"
+            this.launchCountdown.style.transform = "translate(-50%, -50%) scale(0.75)"
+            this.scene.tweens.add({
+                targets: rocket,
+                y: rocket.y - GameConstants.game.rocketLaunchHeightBlocks * BLOCK_RES,
+                alpha: 0,
+                duration: 4000,
+                onComplete: () => {
+                    this.mainStats.gasToShip += amount
+                    rocket.destroy()
+                }
+            })
+        })
+        this.scene.time.delayedCall(4000, () => {
+            this.launchCountdown.hidden = true
+            this.launchInProgress = false
         })
     }
 

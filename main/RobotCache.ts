@@ -86,6 +86,9 @@ export default class RobotCache {
             if (raw === null) return null
             const save: unknown = JSON.parse(raw)
             if (!validSave(save)) return null
+            const stats = save.mainStats
+            if (stats && stats.lunestone === GameConstants.game.initialResourceAmount &&
+                stats.cosmoriteGas === GameConstants.game.initialResourceAmount && stats.gasToShip === 0) return null
             return { gasToShip: save.mainStats?.gasToShip ?? 0, robots: save.robots.length }
         } catch {
             return null

@@ -14,6 +14,7 @@ vi.mock("phaser", () => ({
 }))
 
 import { createGroundRocks, damagePlayerOnGroundRocks } from "../main/GroundRocks"
+import { randomizeGroundTiles } from "../main/GroundTiles"
 import GameConstants, { BASE_POS } from "../main/constants"
 
 afterEach(() => vi.restoreAllMocks())
@@ -60,6 +61,51 @@ describe("ground rocks", () => {
             expect(rock.key).toBe("rocks-tile-overlay")
             expect(rock.depth).toBe(-99)
         }
+    })
+
+    describe("ground tiles", () => {
+        it("randomizes each tile in bounded chunks and removes generated textures on shutdown", () => {
+            const rotations: number[] = []
+            const context = {
+                imageSmoothingEnabled: true,
+                save: vi.fn(), restore: vi.fn(), translate: vi.fn(), drawImage: vi.fn(),
+                rotate: vi.fn((rotation: number) => rotations.push(rotation))
+            }
+            const refresh = vi.fn()
+            const chunk = { setOrigin: vi.fn().mockReturnThis(), setDepth: vi.fn().mockReturnThis() }
+            const createCanvas = vi.fn(() => ({ getContext: () => context, refresh }))
+            const remove = vi.fn()
+            let shutdown = () => {}
+            const scene: any = {
+                textures: { createCanvas, remove },
+                add: { image: vi.fn(() => chunk) },
+                addWorldObject: vi.fn(),
+                events: { once: (_event: string, callback: () => void) => { shutdown = callback } }
+            }
+            const ground: any = {
+                depth: -100,
+                frame: { width: 64, height: 64, cutX: 0, cutY: 0, source: { image: {} } },
+                getBounds: () => ({ left: -1000, top: -1000, right: 100, bottom: 100 })
+            }
+            vi.spyOn(Math, "random")
+                .mockReturnValueOnce(0).mockReturnValueOnce(0.25)
+                .mockReturnValueOnce(0.5).mockReturnValueOnce(0.75)
+                .mockReturnValue(0)
+            randomizeGroundTiles(scene, ground)
+            expect(createCanvas.mock.calls).toEqual([
+                ["ground-tiles-0", 1024, 1024], ["ground-tiles-1", 76, 1024],
+                ["ground-tiles-2", 1024, 76], ["ground-tiles-3", 76, 76]
+            ])
+            expect(rotations).toHaveLength(18 * 18)
+            expect(rotations.slice(0, 4)).toEqual([0, Math.PI / 2, Math.PI, 3 * Math.PI / 2])
+            expect(context.imageSmoothingEnabled).toBe(false)
+            expect(refresh).toHaveBeenCalledTimes(4)
+            expect(scene.add.image).toHaveBeenCalledWith(24, 24, "ground-tiles-3")
+            expect(scene.addWorldObject).toHaveBeenCalledTimes(4)
+            shutdown()
+            expect(remove.mock.calls.map(([key]) => key))
+                .toEqual(["ground-tiles-0", "ground-tiles-1", "ground-tiles-2", "ground-tiles-3"])
+        })
     })
 
     it("keeps starting areas clear without registering blocking collisions", () => {

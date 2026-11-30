@@ -21,6 +21,7 @@ import MyColors from './main/MyColors'
 import { audioAssetUrl, loadAssets } from './main/AssetLoader'
 import { summonFactoryBlock, weldAtPointer } from './main/RobotInteractions'
 import { createGroundRocks, damagePlayerOnGroundRocks } from './main/GroundRocks'
+import { randomizeGroundTiles } from './main/GroundTiles'
 import MainMenu from './main/MainMenu'
 import PauseMenu from './main/PauseMenu'
 
@@ -133,7 +134,7 @@ export default class MainScene extends Phaser.Scene {
         this.worldLayer = this.add.layer()
         this.uiCamera.ignore(this.worldLayer)
         this.robotVisualLayer = this.add.layer().setDepth(BLOCK_DEPTH + 1)
-        this.addWorldObject(this.robotVisualLayer)
+        this.worldLayer.add(this.robotVisualLayer)
         this.physics.world.on(Phaser.Physics.Arcade.Events.WORLD_STEP, () => {
             for (const [body, immovable] of this.playerCollisionBodies) body.setImmovable(immovable)
             this.playerCollisionBodies.clear()
@@ -233,6 +234,7 @@ export default class MainScene extends Phaser.Scene {
         )
         this.ground.setDepth(-100)
         this.addWorldObject(this.ground)
+        randomizeGroundTiles(this, this.ground)
     }
 
     createOre(x = 0, y = 0) {

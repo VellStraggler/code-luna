@@ -47,6 +47,7 @@ export default class RobotChatPanel {
         })
 
         this.header = document.createElement("div")
+        this.header.className = "robot-chat-header"
         Object.assign(this.header.style, {
             position: "absolute",
             inset: "0 0 auto",

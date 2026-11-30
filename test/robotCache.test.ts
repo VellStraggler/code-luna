@@ -61,6 +61,23 @@ describe("local game cache", () => {
         }
     )
 
+    it("hides saves with starting stats, but offers any changed stats", () => {
+        createStorage()
+        const scene = createScene()
+        const cache = new RobotCache(scene, vi.fn())
+        cache.save()
+        expect(RobotCache.summary()).toBeNull()
+        for (const stats of [
+            { lunestone: 9, cosmoriteGas: 10, gasToShip: 0 },
+            { lunestone: 10, cosmoriteGas: 11, gasToShip: 0 },
+            { lunestone: 10, cosmoriteGas: 10, gasToShip: 1 }
+        ]) {
+            scene.mainStats.restore(stats)
+            cache.save()
+            expect(RobotCache.summary()).toEqual({ gasToShip: stats.gasToShip, robots: 0 })
+        }
+    })
+
     it("handles unavailable storage for summaries but reports clearing failures", () => {
         const storage = createStorage()
         storage.getItem.mockImplementation(() => { throw new Error("Blocked") })
@@ -93,6 +110,7 @@ describe("local game cache", () => {
 
     it("loads older robot-only saves without changing player defaults", () => {
         createStorage(JSON.stringify({ version: GameConstants.persistence.version, robots: [] }))
+        expect(RobotCache.summary()).toEqual({ gasToShip: 0, robots: 0 })
         const scene = createScene()
         expect(new RobotCache(scene, vi.fn()).load()).toBe(true)
         expect([scene.player.x, scene.player.y]).toEqual([400, 350])

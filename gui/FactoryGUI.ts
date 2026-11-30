@@ -13,6 +13,7 @@ export default class FactoryGUI {
     private readonly partButtons = new Map<PartDefinition, HTMLButtonElement>()
     private readonly directionButtons = new Map<Dirs, HTMLButtonElement>()
     private readonly resourceButtons = new Map<boolean, HTMLButtonElement>()
+    private readonly blockLabel: HTMLDivElement
     private readonly partLabel: HTMLDivElement
     private readonly status: HTMLDivElement
     private statusMessage = ""
@@ -34,6 +35,7 @@ export default class FactoryGUI {
             .factory-monitor { display:flex;flex-direction:column;gap:6px; }
             .factory-monitor button { border:1px solid ${MyColors.toCssHex(MyColors.white)};background:transparent;color:inherit;font:inherit;cursor:pointer; }
             .factory-monitor button.selected { outline:2px solid ${MyColors.toCssHex(MyColors.white)}; }
+            .factory-monitor .factory-selection-label { flex:none;white-space:nowrap;overflow-x:auto;scrollbar-width:thin; }
             .factory-monitor .factory-scroll { display:flex;gap:4px;overflow-x:auto;overflow-y:hidden;min-height:48px;padding:2px;scrollbar-width:thin; }
             .factory-monitor .factory-icon { flex:0 0 40px;width:40px;height:40px;padding:2px; }
             .factory-monitor .factory-icon img { width:100%;height:100%;object-fit:contain;image-rendering:pixelated; }
@@ -58,8 +60,8 @@ export default class FactoryGUI {
             value instanceof PartDefinition && value !== PartDefinition.unknown &&
             scene.textures.exists(this.iconKey(value))
         )
-        const blockLabel = document.createElement("div")
-        blockLabel.textContent = GameConstants.text.factoryBlockType
+        this.blockLabel = document.createElement("div")
+        this.blockLabel.className = "factory-selection-label"
         const blockList = document.createElement("div")
         blockList.className = "factory-scroll"
         blocks.forEach(definition => {
@@ -74,6 +76,7 @@ export default class FactoryGUI {
             blockList.append(button)
         })
         this.partLabel = document.createElement("div")
+        this.partLabel.className = "factory-selection-label"
         const reset = this.button(GameConstants.text.factoryReset, () => {
             this.factory?.selectedParts.clear()
             this.statusMessage = ""
@@ -159,13 +162,19 @@ export default class FactoryGUI {
             this.statusMessage = this.factory.print()
             this.update()
         }, "factory-print"))
-        this.element.append(blockLabel, blockList, this.partLabel, partRow, this.status, bottom)
+        this.element.append(this.blockLabel, blockList, this.partLabel, partRow, this.status, bottom)
         parent.append(this.element)
         this.scene.events.once("shutdown", () => this.element.remove())
     }
 
     private iconKey(definition: BlockDefinition | PartDefinition) {
         return definition.assetKey + (definition.availableFrames > 1 ? F0 : "")
+    }
+
+    private displayName(definition: BlockDefinition | PartDefinition) {
+        return definition.assetKey.replace(/^block\/|^part-/, "").split("-")
+            .map(word => word === "cpu" || word === "qr" ? word.toUpperCase() : word[0].toUpperCase() + word.slice(1))
+            .join(" ")
     }
 
     private iconUrl(definition: BlockDefinition | PartDefinition) {
@@ -237,8 +246,12 @@ export default class FactoryGUI {
         for (const [fromUser, button] of this.resourceButtons) {
             button.classList.toggle("selected", factory.fromUser === fromUser)
         }
+        this.blockLabel.textContent =
+            `${GameConstants.text.factoryBlockType}: ${this.displayName(factory.selectedBlock)}, ` +
+            `${GameConstants.text.factoryStorage}: ${factory.selectedBlock.storage}`
+        const parts = [...factory.selectedParts].map(part => this.displayName(part)).join(", ")
         this.partLabel.textContent =
-            `${GameConstants.text.factoryParts} (${factory.selectedParts.size} / ${factory.selectedBlock.partLimit})`
+            `${GameConstants.text.factoryParts} (${factory.selectedParts.size}/${factory.selectedBlock.partLimit}):${parts ? ` ${parts}` : ""}`
         const cost = factory.getPrintCost()
         this.status.textContent = this.statusMessage ||
             `${GameConstants.text.factoryCost} ${cost.gas.toFixed(GameConstants.toolbar.statPrecision)} ${GameConstants.text.gasUnit} / ` +

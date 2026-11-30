@@ -56,7 +56,7 @@ import ModularBlock from "../bots/parts-and-blocks/ModularBlock"
 import WheelBlock from "../bots/parts-and-blocks/WheelBlock"
 import { BlockDefinition } from "../bots/parts-and-blocks/BlockDefinition"
 import { PartDefinition } from "../bots/parts-and-blocks/PartDefinition"
-import { BLOCK_DEPTH, BOX_SHADOW_CORNER_OFFSET, DRILL_DEPTH } from "../main/constants"
+import { BLOCK_DEPTH, BLOCK_FRESHNESS_MS, BOX_SHADOW_CORNER_OFFSET, DRILL_DEPTH } from "../main/constants"
 import MyColors from "../main/MyColors"
 import { xy } from "../main/XY"
 
@@ -175,7 +175,7 @@ describe("3D block visuals", () => {
         expect(block.image.displayList).toBe(layers[0])
         expect(block.image.depth).toBeLessThan(front.parentContainer.depth)
         expect(front.parentContainer.scaleY).toBe(0.4)
-        expect(top.parentContainer.scaleY).toBe(0.9)
+        expect(top.parentContainer.scaleY).toBe(1)
         expect(front.parentContainer.y).toBe(208)
         expect(top.parentContainer.y).toBeCloseTo(201.6)
         expect(layers[0].depth).toBe(200)
@@ -197,15 +197,28 @@ describe("3D block visuals", () => {
         expect(scene.robotVisualLayer.children).toEqual(layers)
     })
 
-    it("applies damage and freshness to both faces and cleans them up", () => {
+    it("applies freshness to the dark background and both faces, then cleans them up", () => {
         const { scene, images, layers } = createScene()
         const block = new ModularBlock(scene, xy(), BlockDefinition.steel, { getPosition: () => xy() } as any)
         const { front, top } = (block as any).visuals
         const overlays = images.slice(2)
-        expect(overlays).toHaveLength(2)
-        expect(overlays[0].parentContainer).toBe(front.parentContainer)
-        expect(overlays[1].parentContainer).toBe(top.parentContainer)
+        expect(overlays).toHaveLength(3)
+        const [backgroundOverlay, frontOverlay, topOverlay] = overlays
+        expect(backgroundOverlay.displayList).toBe(layers[0])
+        expect(backgroundOverlay.depth).toBeGreaterThan(block.image.depth)
+        expect(backgroundOverlay.depth).toBeLessThan(front.parentContainer.depth)
+        expect(frontOverlay.parentContainer).toBe(front.parentContainer)
+        expect(topOverlay.parentContainer).toBe(top.parentContainer)
         expect(overlays[0].alpha).toBeGreaterThan(0)
+        const initialAlpha = backgroundOverlay.alpha
+        scene.time.now = BLOCK_FRESHNESS_MS / 2
+        block.image.setPosition(30, 40).setRotation(1).setScale(2)
+        block.updateFreshness()
+        expect([backgroundOverlay.x, backgroundOverlay.y]).toEqual([30, 40])
+        expect(backgroundOverlay.rotation).toBe(1)
+        expect(backgroundOverlay.scaleX).toBe(2)
+        expect(backgroundOverlay.alpha).toBeLessThan(initialAlpha)
+        expect(backgroundOverlay.alpha).toBe(frontOverlay.alpha)
         const destroyOverlays = overlays.map(image => vi.spyOn(image, "destroy"))
         block.hp = block.maxHP / 2
         block.updateDamageTint()
@@ -220,6 +233,17 @@ describe("3D block visuals", () => {
         expect(layers[0].destroy).toHaveBeenCalledOnce()
     })
 
+    it("removes the background freshness overlay when the block is no longer fresh", () => {
+        const { scene } = createScene()
+        const block = new ModularBlock(scene, xy(), BlockDefinition.steel, { getPosition: () => xy() } as any)
+        const overlay = (block as any).freshnessImages.get(block.image)
+        const destroy = vi.spyOn(overlay, "destroy")
+        scene.time.now = BLOCK_FRESHNESS_MS
+        block.updateFreshness()
+        expect(destroy).toHaveBeenCalledOnce()
+        expect((block as any).freshnessImages.size).toBe(0)
+    })
+
     it("centers part visuals on the top face without moving their physics images", () => {
         const { scene } = createScene()
         const block = new ModularBlock(scene, xy(), BlockDefinition.steel, { getPosition: () => xy(100, 200) } as any)
@@ -230,7 +254,8 @@ describe("3D block visuals", () => {
         expect(part.image.alpha).toBe(0)
         expect(visual).not.toBe(part.image)
         expect(part.image.y).toBe(200)
-        expect(visual.y).toBeCloseTo(194.4)
+        expect(visual.y).toBeCloseTo(193.6)
+        expect(visual.y).toBeCloseTo(visuals.top.parentContainer.y + visuals.top.y * visuals.top.parentContainer.scaleY)
         expect(visual.x).toBe(100)
 
         block.image.setScale(2)
@@ -240,7 +265,10 @@ describe("3D block visuals", () => {
         block.updateFreshness()
         expect(part.image.y).toBe(203)
         expect(visual.x).toBe(104)
-        expect(visual.y).toBeCloseTo(191.8)
+        expect(visual.y).toBeCloseTo(190.2)
+        expect(visual.y - (part.image.y - block.image.y))
+            .toBeCloseTo(visuals.top.parentContainer.y + visuals.top.y * visuals.top.parentContainer.scaleY)
+        expect(visuals.top.parentContainer.scaleY).toBe(block.image.scaleY)
         expect(visual.texture.key).toBe("part-cpu")
         expect(visual.rotation).toBe(Math.PI / 2)
 
@@ -278,19 +306,19 @@ describe("3D block visuals", () => {
 
         drill.rotate(0)
         expect(visual.x).toBeCloseTo(100)
-        expect(visual.y).toBeCloseTo(194.4 - 16)
+        expect(visual.y).toBeCloseTo(193.6 - 16)
         scene.getNearestMineSite = vi.fn(() => ({ x: 200, y: 200 }))
         drill.update(false)
         block.updateFreshness()
         expect(visual.x).toBeCloseTo(116)
-        expect(visual.y).toBeCloseTo(194.4)
+        expect(visual.y).toBeCloseTo(193.6)
         expect(drill.image.y).toBeCloseTo(200)
         expect(overlay.x).toBeCloseTo(visual.x)
         expect(overlay.y).toBeCloseTo(visual.y)
         block.image.setScale(2).setPosition(120, 250)
         drill.rotate(Math.PI / 2)
         expect(visual.x).toBeCloseTo(136)
-        expect(visual.y).toBeCloseTo(238.8)
+        expect(visual.y).toBeCloseTo(237.2)
 
         const destroyVisual = vi.spyOn(visual, "destroy")
         block.destroy(false)

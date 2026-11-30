@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("phaser", () => ({}))
 vi.mock("../main/GameGeometry", () => ({ default: {} }))
@@ -15,6 +15,10 @@ vi.mock("../gui/RobotChatPanel", () => ({ default: class {} }))
 
 import GUI from "../gui/gui"
 import { PlayerState } from "../player/Player"
+import GameConstants from "../main/constants"
+import MyColors from "../main/MyColors"
+
+afterEach(() => vi.unstubAllGlobals())
 
 function createToolbar() {
     const images: { texture: string, setTexture: (texture: string) => unknown }[] = []
@@ -65,17 +69,131 @@ describe("handbook toolbar", () => {
         gui.closeBook = vi.fn()
         gui.handbook.isVisible = true
         gui.chatPanel = { element: { hidden: false } }
+        gui.menuButtonElement = { hidden: false }
         gui.launchHold = {}
         gui.resourceTransferHold = {}
         gui.setPaused(true)
         expect(gui.closeMonitor).toHaveBeenCalledOnce()
         expect(gui.closeBook).toHaveBeenCalledOnce()
         expect(gui.chatPanel.element.hidden).toBe(true)
+        expect(gui.menuButtonElement.hidden).toBe(true)
         expect(gui.launchHold).toBeNull()
         expect(gui.resourceTransferHold).toBeNull()
         gui.setPaused(false)
         expect(gui.chatPanel.element.hidden).toBe(false)
+        expect(gui.menuButtonElement.hidden).toBe(false)
         expect(gui.closeMonitor).toHaveBeenCalledOnce()
+    })
+
+    it("renders the menu button with the chat-style border and follows canvas resizing", () => {
+        const { gui, scene } = createToolbar()
+        const listeners: Record<string, (event: any) => void> = {}
+        const element = {
+            style: {} as Record<string, string>, type: "", className: "", textContent: "",
+            addEventListener: (name: string, callback: (event: any) => void) => { listeners[name] = callback },
+            remove: vi.fn()
+        }
+        const append = vi.fn()
+        const resize = vi.fn()
+        const removeListener = vi.fn()
+        let shutdown = () => {}
+        vi.stubGlobal("document", { createElement: () => element, body: { append } })
+        vi.stubGlobal("window", { addEventListener: resize, removeEventListener: removeListener })
+        gui.menuButton = { x: 790, y: 10, width: 60, height: 30 }
+        scene.game = { canvas: { getBoundingClientRect: () => ({ left: 20, top: 30, width: 400, height: 300 }) } }
+        scene.scale = { gameSize: { width: 800, height: 600 } }
+        scene.events = { once: (_name: string, callback: () => void) => { shutdown = callback } }
+        scene.pauseGame = vi.fn()
+        gui.initMenuButton()
+        expect(element.className).toBe("menu-button")
+        expect(element.style.border).toBe(`${GameConstants.chat.outlineWidth}px solid ${MyColors.toCssHex(GameConstants.chat.outlineColor)}`)
+        expect(element.style.left).toBe("385px")
+        expect(element.style.top).toBe("35px")
+        expect(element.style.transform).toBe("scale(0.5, 0.5)")
+        expect(append).toHaveBeenCalledWith(element)
+        const event = { stopPropagation: vi.fn() }
+        listeners.pointerdown(event)
+        listeners.click(event)
+        expect(event.stopPropagation).toHaveBeenCalledTimes(2)
+        expect(scene.pauseGame).toHaveBeenCalledOnce()
+        expect(resize).toHaveBeenCalledWith("resize", expect.any(Function))
+        shutdown()
+        expect(removeListener).toHaveBeenCalledWith("resize", resize.mock.calls[0][1])
+        expect(element.remove).toHaveBeenCalledOnce()
+    })
+
+    describe("rocket launch countdown", () => {
+        function createLaunch() {
+            const gui: any = Object.create(GUI.prototype)
+            const callbacks = new Map<number, () => void>()
+            const rocket = { y: 100, destroy: vi.fn() }
+            const scene: any = {
+                playerBase: { getBounds: () => ({ left: 10, top: 100 }) },
+                add: { image: vi.fn(() => rocket) },
+                addWorldObject: vi.fn(),
+                cancelAction: vi.fn(),
+                time: { delayedCall: (delay: number, callback: () => void) => callbacks.set(delay, callback) },
+                tweens: { add: vi.fn() }
+            }
+            gui.scene = scene
+            gui.mainStats = { getGas: () => 500, incGas: vi.fn(), gasToShip: 0 }
+            gui.launchAmount = 20
+            gui.launchInProgress = false
+            gui.launchCountdown = { hidden: true, textContent: "", style: {} }
+            gui.handbook = { isVisible: true }
+            gui.closeMonitor = vi.fn()
+            gui.closeBook = vi.fn()
+            return { gui, scene, rocket, callbacks }
+        }
+
+        it("counts down in place before launching and credits the payload on departure", () => {
+            const { gui, scene, rocket, callbacks } = createLaunch()
+            gui.deployRocket()
+            expect(gui.mainStats.incGas).toHaveBeenCalledWith(-(20 + GameConstants.game.launchGasCost))
+            expect(gui.launchCountdown).toEqual({
+                hidden: false, textContent: "3...        ", style: { transform: "translate(-50%, -50%)" }
+            })
+            expect(gui.closeMonitor).toHaveBeenCalledOnce()
+            expect(gui.closeBook).toHaveBeenCalledOnce()
+            expect(scene.tweens.add).not.toHaveBeenCalled()
+            callbacks.get(1000)!()
+            expect(gui.launchCountdown.textContent).toBe("3...2...    ")
+            callbacks.get(2000)!()
+            expect(gui.launchCountdown.textContent).toBe("3...2...1...")
+            callbacks.get(3000)!()
+            expect(gui.launchCountdown.textContent).toBe("Lift-off")
+            expect(gui.launchCountdown.style.transform).toBe("translate(-50%, -50%) scale(0.75)")
+            expect(scene.tweens.add).toHaveBeenCalledOnce()
+            expect(gui.mainStats.gasToShip).toBe(0)
+            scene.tweens.add.mock.calls[0][0].onComplete()
+            expect(gui.mainStats.gasToShip).toBe(20)
+            expect(rocket.destroy).toHaveBeenCalledOnce()
+            callbacks.get(4000)!()
+            expect(gui.launchCountdown.hidden).toBe(true)
+            expect(gui.launchInProgress).toBe(false)
+            gui.launchAmount = 20
+            gui.deployRocket()
+            expect(gui.launchCountdown.style.transform).toBe("translate(-50%, -50%)")
+        })
+
+        it("rejects invalid and overlapping launches without charging gas", () => {
+            const { gui, scene } = createLaunch()
+            gui.launchAmount = 0
+            gui.deployRocket()
+            gui.launchAmount = 401
+            gui.deployRocket()
+            expect(gui.mainStats.incGas).not.toHaveBeenCalled()
+            expect(scene.cancelAction).toHaveBeenCalledTimes(2)
+            expect(gui.closeMonitor).not.toHaveBeenCalled()
+            expect(gui.closeBook).not.toHaveBeenCalled()
+            gui.launchAmount = 20
+            gui.deployRocket()
+            gui.launchAmount = 20
+            gui.deployRocket()
+            expect(gui.mainStats.incGas).toHaveBeenCalledOnce()
+            expect(scene.add.image).toHaveBeenCalledOnce()
+            expect(scene.cancelAction).toHaveBeenCalledTimes(3)
+        })
     })
 
     it("uses Escape to close monitors or the book before pausing", () => {
