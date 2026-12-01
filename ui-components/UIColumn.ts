@@ -56,7 +56,8 @@ export default class UIColumn implements UIComponent {
         reservedWidth: number = 0,
         fontHeight: number = GameConstants.ui.defaultFontSize,
         backgroundColor?: number,
-        foregroundColor?: number
+        foregroundColor?: number,
+        iconScale: number = 1
     ) {
         const line = new UIIconStatLine(
             this.scene,
@@ -70,6 +71,7 @@ export default class UIColumn implements UIComponent {
             backgroundColor,
             foregroundColor
         )
+        line.setIconScale(iconScale)
         line.reservedWidth = reservedWidth
         return this.addStatMessage(line)
     }

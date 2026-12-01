@@ -11,7 +11,12 @@ vi.mock("../bots/ModularRobot", () => ({ default: { create: vi.fn() } }))
 
 import ModularRobot from "../bots/ModularRobot"
 import { BlockDefinition } from "../bots/parts-and-blocks/BlockDefinition"
-import { summonFactoryBlock, weldAtPointer } from "../main/RobotInteractions"
+import {
+    grabFreeBlockAtPointer,
+    summonFactoryBlock,
+    weldAtPointer,
+    weldDroppedBlock
+} from "../main/RobotInteractions"
 
 function createScene(robots: any[] = []) {
     return {
@@ -33,9 +38,55 @@ function createBlock(x: number, y: number) {
     }
 }
 
+function createFreeBlock(x: number, y: number) {
+    const block: any = {
+        image: {
+            x,
+            y,
+            active: true,
+            getPosition: () => ({ x, y }),
+            getBounds: () => ({
+                contains: (clickX: number, clickY: number) =>
+                    Math.abs(clickX - x) <= 8 && Math.abs(clickY - y) <= 8
+            })
+        },
+        connectRobotAt: vi.fn(() => true)
+    }
+    block.robot = { blocks: [block] }
+    return block
+}
+
 const source = { getPosition: () => ({ x: 0, y: 0 }) } as any
 
 describe("robot interactions", () => {
+    it("grabs only a clicked single-block robot within two meters", () => {
+        const nearby = createFreeBlock(64, 0)
+        const tooFar = createFreeBlock(80, 0)
+        const attached = createFreeBlock(16, 0)
+        const scene = createScene([
+            { blocks: [nearby] },
+            { blocks: [tooFar] },
+            { blocks: [attached, createFreeBlock(32, 0)] }
+        ])
+
+        expect(grabFreeBlockAtPointer(scene, source, { worldX: 64, worldY: 0 } as any)).toBe(nearby)
+        expect(grabFreeBlockAtPointer(scene, source, { worldX: 80, worldY: 0 } as any)).toBeNull()
+        expect(grabFreeBlockAtPointer(scene, source, { worldX: 16, worldY: 0 } as any)).toBeNull()
+        expect(grabFreeBlockAtPointer(scene, source, { worldX: 25, worldY: 0 } as any)).toBeNull()
+    })
+
+    it("tries to weld a dropped block to the nearest adjacent robot", () => {
+        const dropped = createFreeBlock(16, 0)
+        const neighbor = createFreeBlock(0, 0)
+        const scene = createScene([
+            { blocks: [dropped] },
+            { blocks: [neighbor] }
+        ])
+
+        expect(weldDroppedBlock(scene, dropped)).toBe(true)
+        expect(neighbor.connectRobotAt).toHaveBeenCalledWith(dropped)
+    })
+
     it("welds the nearest robots and repairs a single damaged clicked block", () => {
         const first = createBlock(5, 0)
         const second = createBlock(10, 0)

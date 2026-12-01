@@ -2,6 +2,8 @@ import MainScene from "../CodeLuna"
 import * as Phaser from 'phaser'
 import Player, { PlayerState } from "./Player"
 import GameConstants from "../main/constants"
+import type ModularBlock from "../bots/parts-and-blocks/ModularBlock"
+import { xy } from "../main/XY"
 type ControlKeys = {
     up: Phaser.Input.Keyboard.Key
     down: Phaser.Input.Keyboard.Key
@@ -69,6 +71,10 @@ export default class Controls {
     scene: MainScene
     private wasMoving = false
     private mobileControls: MobileControls
+    private grabbedBlock: ModularBlock | null = null
+    private grabbedOffset = xy()
+    private grabbedBlockHadNoCollision = false
+    private grabbedBlockWasMoving = true
 
     constructor(scene: MainScene, player: Player) {
         this.cursors = scene.input.keyboard!.createCursorKeys()
@@ -93,6 +99,7 @@ export default class Controls {
             scene.events.off("pause", clearMobileControls)
             window.removeEventListener("keydown", onToolbarKeyDown)
             this.mobileControls.destroy()
+            this.clearGrabbedBlock()
         })
     }
 
@@ -136,6 +143,11 @@ export default class Controls {
             this.scene.GUI.isFactoryOpen
         ) return
 
+        if (this.grabbedBlock) {
+            this.dropGrabbedBlock()
+            return
+        }
+
         switch (this.player.playerState) {
             case PlayerState.holdingGun:
                 this.scene.shootAtMousePosition(this.player, pointer)
@@ -147,8 +159,92 @@ export default class Controls {
                 this.scene.weldAtMousePosition(this.player, pointer)
                 break
             default:
+                this.grabbedBlock = this.scene.grabFreeBlockAtPointer(this.player, pointer)
+                if (this.grabbedBlock) {
+                    this.grabbedBlock.isHeldByPlayer = true
+                    this.grabbedBlock.image.setHeldAppearance(true)
+                    this.grabbedOffset = xy(
+                        this.grabbedBlock.image.x - this.player.x,
+                        this.grabbedBlock.image.y - this.player.y
+                    )
+                    this.scene.sound.play("select")
+                    const body = this.grabbedBlock.image.body
+                    if (body) {
+                        this.grabbedBlockHadNoCollision = body.checkCollision.none
+                        body.checkCollision.none = true
+                        if (body instanceof Phaser.Physics.Arcade.Body) {
+                            this.grabbedBlockWasMoving = body.moves
+                            // The held position is set directly; Arcade postUpdate must not apply movement again.
+                            body.moves = false
+                            body.setVelocity(0, 0)
+                        }
+                    }
+                }
                 break
         }
+    }
+
+    updateGrabbedBlock() {
+        const block = this.grabbedBlock
+        if (!block) return
+        if (!block.image.active || !block.robot.blocks.includes(block)) {
+            this.clearGrabbedBlock()
+            return
+        }
+
+        block.image.setPosition(
+            this.player.x + this.grabbedOffset.x + GameConstants.player.heldBlockOffset.x,
+            this.player.y + this.grabbedOffset.y + GameConstants.player.heldBlockOffset.y
+        )
+        const body = block.image.body
+        if (body instanceof Phaser.Physics.Arcade.Body) {
+            body.updateFromGameObject()
+            const playerBody = this.player.body
+            if (playerBody instanceof Phaser.Physics.Arcade.Body) {
+                body.velocity.set(playerBody.velocity.x, playerBody.velocity.y)
+            } else {
+                body.velocity.set(0, 0)
+            }
+        }
+        block.robot.position = xy(
+            block.image.x - block.localPos.x,
+            block.image.y - block.localPos.y
+        )
+        block.update(this.scene.animateScene)
+    }
+
+    private dropGrabbedBlock() {
+        const block = this.grabbedBlock
+        this.grabbedBlock = null
+        if (!block) return
+        block.isHeldByPlayer = false
+        block.image.setPosition(
+            this.player.x + this.grabbedOffset.x,
+            this.player.y + this.grabbedOffset.y
+        )
+        block.image.body?.updateFromGameObject()
+        this.restoreGrabbedBlock(block)
+        this.scene.sound.play("deselect")
+        block.robot.position = xy(
+            block.image.x - block.localPos.x,
+            block.image.y - block.localPos.y
+        )
+        this.scene.weldDroppedBlock(block)
+    }
+
+    private clearGrabbedBlock() {
+        if (this.grabbedBlock) {
+            this.grabbedBlock.isHeldByPlayer = false
+            this.restoreGrabbedBlock(this.grabbedBlock)
+        }
+        this.grabbedBlock = null
+    }
+
+    private restoreGrabbedBlock(block: ModularBlock) {
+        const body = block.image.body
+        if (body) body.checkCollision.none = this.grabbedBlockHadNoCollision
+        if (body instanceof Phaser.Physics.Arcade.Body) body.moves = this.grabbedBlockWasMoving
+        block.image.setHeldAppearance(false)
     }
 
     updateMovement(speed: number) {

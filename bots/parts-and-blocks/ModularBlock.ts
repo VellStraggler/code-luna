@@ -20,6 +20,7 @@ export default class ModularBlock extends BaseGameItem {
 
     robot: ModularRobot
     modularParts: ModularPart[] = [];
+    isHeldByPlayer = false;
 
     readonly blockType: BlockDefinition;
     // Starter gas is available even on blocks without storage.
@@ -107,14 +108,15 @@ export default class ModularBlock extends BaseGameItem {
     }
 
     public canAutoConnectTo(other: ModularBlock): boolean {
-        if (this.robot === other.robot || (!this.isFresh && !other.isFresh)) return false
+        if (this.isHeldByPlayer || other.isHeldByPlayer ||
+            this.robot === other.robot || (!this.isFresh && !other.isFresh)) return false
         if (this.blockType === BlockDefinition.wheel && other.blockType === BlockDefinition.wheel) return false
         return !this.robot.blocks.some(block => block.printedBy?.robot === other.robot) &&
             !other.robot.blocks.some(block => block.printedBy?.robot === this.robot)
     }
 
     public connectRobotAt(otherBlock: ModularBlock): boolean {
-        if (this.robot === otherBlock.robot) return false
+        if (this.isHeldByPlayer || otherBlock.isHeldByPlayer || this.robot === otherBlock.robot) return false
         if (this.blockType === BlockDefinition.wheel && otherBlock.blockType === BlockDefinition.wheel) return false
         if (this.robot.blocks.length < otherBlock.robot.blocks.length) return otherBlock.connectRobotAt(this)
 

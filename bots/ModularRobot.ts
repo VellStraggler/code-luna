@@ -568,7 +568,7 @@ export default class ModularRobot implements IGameFighter{
         this.position = position
         for (const block of this.blocks) {
             const position = proxyRelativePosition(proxyPosition, proxy.localPos, block.localPos)
-            if (block === proxy) continue
+            if (block === proxy || block.isHeldByPlayer) continue
 
             block.image.setPosition(position.x, position.y)
             const body = block.image.body

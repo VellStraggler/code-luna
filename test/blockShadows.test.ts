@@ -57,7 +57,7 @@ import MineralDeposit from "../main/MineralDeposit"
 import WheelBlock from "../bots/parts-and-blocks/WheelBlock"
 import { BlockDefinition } from "../bots/parts-and-blocks/BlockDefinition"
 import { PartDefinition } from "../bots/parts-and-blocks/PartDefinition"
-import { BLOCK_DEPTH, BLOCK_FRESHNESS_MS, BOX_SHADOW_CORNER_OFFSET, DRILL_DEPTH } from "../main/constants"
+import GameConstants, { BLOCK_DEPTH, BLOCK_FRESHNESS_MS, BOX_SHADOW_CORNER_OFFSET, DRILL_DEPTH } from "../main/constants"
 import MyColors from "../main/MyColors"
 import { xy } from "../main/XY"
 
@@ -177,6 +177,27 @@ describe("block shadows", () => {
         expect([shadow.x, shadow.y]).toEqual([128 + BOX_SHADOW_CORNER_OFFSET.x, 212 + BOX_SHADOW_CORNER_OFFSET.y])
         block.image.setScale(2)
         expect([shadow.x, shadow.y]).toEqual([136 + BOX_SHADOW_CORNER_OFFSET.x, 204 + BOX_SHADOW_CORNER_OFFSET.y])
+    })
+
+    it("lifts and shrinks the shadow while a block is held, then restores it", () => {
+        vi.spyOn(ModularBlock.prototype, "resetHP").mockImplementation(() => {})
+        vi.spyOn(ModularBlock.prototype, "updateFreshness").mockImplementation(() => {})
+        const { scene, shadows } = createScene()
+        const block = new ModularBlock(scene, xy(), BlockDefinition.steel, { getPosition: () => xy(100, 200) } as any)
+        const shadow = shadows[0]
+        const initialPosition = [shadow.x, shadow.y]
+        const initialScale = [shadow.scaleX, shadow.scaleY]
+
+        block.image.setHeldAppearance(true)
+        expect(shadow.scaleX).toBeCloseTo(initialScale[0] * GameConstants.player.heldShadowScale)
+        expect(shadow.scaleY).toBeCloseTo(initialScale[1] * GameConstants.player.heldShadowScale)
+        expect(shadow.x - initialPosition[0]).toBe(GameConstants.player.heldShadowOffset.x)
+        expect(shadow.y - initialPosition[1]).toBe(GameConstants.player.heldShadowOffset.y)
+
+        block.image.setHeldAppearance(false)
+        expect(shadow.scaleX).toBe(initialScale[0])
+        expect(shadow.scaleY).toBe(initialScale[1])
+        expect([shadow.x, shadow.y]).toEqual(initialPosition)
     })
 
     it("retains the original animated sprite shadow for wheels", () => {

@@ -46,6 +46,7 @@ export const BLOCK_RES = 16
 export const PIXELS_PER_METER = BLOCK_RES * 2
 export const BASE_POS = xy(300,300)
 export const BASE_ZONE_RADIUS = BLOCK_RES * 4
+export const PLAYER_GRAB_RANGE_METERS = 2
 export const TELEPORT_RANGE = 200
 export const DIRECTION_OFFSETS: XY[] = [xy(0,1),xy(0,-1),xy(1,0),xy(-1,0)]
 
@@ -182,6 +183,9 @@ export default class GameConstants {
         bodyWidth: 9,
         bodyHeight: 12,
         drag: 700,
+        heldBlockOffset: xy(0, -4),
+        heldShadowOffset: xy(4, -4),
+        heldShadowScale: 0.75,
         shadowShear: 0.3,
         shadowSquash: 0.85
     }
@@ -280,7 +284,9 @@ export default class GameConstants {
         compactFontSize: 12,
         buttonFontSize: 14,
         arrowFontSize: 18,
-        quotaFontSize: 22
+        quotaFontSize: 22,
+        hudStatFontSize: 24,
+        hudStatIconScale: 1.5
     }
 
     static readonly text = {
@@ -377,7 +383,8 @@ export default class GameConstants {
             body: "Your goal is to gather Cosmorite gas and ship it back to Earth.\n\n" +
                 "Mine deposits yourself or build programmable robots. Return resources to the player base, " +
                 "then deploy gas until the quota is met.\n\n" +
-                "Move with WASD or the arrow keys. Select a tool from the numbered toolbar."
+                "Move with WASD or the arrow keys. Select a tool from the numbered toolbar.\n\n" +
+                "Click a free block within 2 meters to carry it, then click again to drop it. Dropped blocks can weld to nearby robots."
         },
         {
             title: "ROBOTS & FACTORIES",

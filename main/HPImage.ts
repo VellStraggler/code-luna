@@ -1,5 +1,5 @@
 import * as Phaser from 'phaser'
-import { BOX_SHADOW_CORNER_OFFSET, F0, F1, HP_BAR_BG_COLOR, HP_BAR_DEPTH, HP_BAR_DISPLAY_TIME_MS, HP_BAR_FG_COLOR, HP_BG_HEIGHT, HP_BG_WIDTH, HP_FG_HEIGHT, HP_FG_WIDTH, HP_HALF_HEIGHT, HP_X_OFFSET, HP_Y_OFFSET, LASER_ENERGY_USE, SHADOW_DEPTH, SHADOW_OFFSET, STARTING_HEALTH, TELEPORT_RANGE, TWO_FRAME_ASSETS } from './constants.ts'
+import GameConstants, { BOX_SHADOW_CORNER_OFFSET, F0, F1, HP_BAR_BG_COLOR, HP_BAR_DEPTH, HP_BAR_DISPLAY_TIME_MS, HP_BAR_FG_COLOR, HP_BG_HEIGHT, HP_BG_WIDTH, HP_FG_HEIGHT, HP_FG_WIDTH, HP_HALF_HEIGHT, HP_X_OFFSET, HP_Y_OFFSET, LASER_ENERGY_USE, SHADOW_DEPTH, SHADOW_OFFSET, STARTING_HEALTH, TELEPORT_RANGE, TWO_FRAME_ASSETS } from './constants.ts'
 import { xy, XY } from './XY.ts'
 import MainScene from '../CodeLuna.ts'
 import IGameFighter from '../bots/contracts/IGameFighter.ts'
@@ -18,6 +18,9 @@ export default class HPImage extends Phaser.Physics.Arcade.Image implements IGam
     public isFrameOne: boolean = false
     protected shadow: Phaser.Physics.Arcade.Image | null
     private readonly useBoxShadow: boolean
+    private heldAppearance = false
+    private shadowScaleX = 1
+    private shadowScaleY = 1
     scene: MainScene
     
     constructor(scene: MainScene, x: number, y:number, 
@@ -69,14 +72,31 @@ export default class HPImage extends Phaser.Physics.Arcade.Image implements IGam
 
     updateShadow() {
         if (this.shadow != undefined) {
+            const shadowScale = this.heldAppearance ? GameConstants.player.heldShadowScale : 1
+            this.shadow.setScale(this.shadowScaleX * shadowScale, this.shadowScaleY * shadowScale)
+            const shadowWidth = this.shadow.displayWidth / shadowScale
+            const shadowHeight = this.shadow.displayHeight / shadowScale
+            const offsetX = this.heldAppearance ? GameConstants.player.heldShadowOffset.x : 0
+            const offsetY = this.heldAppearance ? GameConstants.player.heldShadowOffset.y : 0
             if (this.useBoxShadow) {
-                this.shadow.x = this.x + (this.shadow.displayWidth - this.displayWidth) / 2 + BOX_SHADOW_CORNER_OFFSET.x
-                this.shadow.y = this.y + (this.displayHeight - this.shadow.displayHeight) / 2 + BOX_SHADOW_CORNER_OFFSET.y
+                this.shadow.x = this.x + (shadowWidth - this.displayWidth) / 2 + BOX_SHADOW_CORNER_OFFSET.x + offsetX
+                this.shadow.y = this.y + (this.displayHeight - shadowHeight) / 2 + BOX_SHADOW_CORNER_OFFSET.y + offsetY
             } else {
-                this.shadow.x = this.x + SHADOW_OFFSET.x
-                this.shadow.y = this.y + SHADOW_OFFSET.y
+                this.shadow.x = this.x + SHADOW_OFFSET.x + offsetX
+                this.shadow.y = this.y + SHADOW_OFFSET.y + offsetY
             }
         }
+    }
+
+    setHeldAppearance(held: boolean) {
+        if (held === this.heldAppearance) return this
+        if (held && this.shadow) {
+            this.shadowScaleX = this.shadow.scaleX
+            this.shadowScaleY = this.shadow.scaleY
+        }
+        this.heldAppearance = held
+        this.updateShadow()
+        return this
     }
 
     getHitboxes(): HPImage[] {
@@ -186,6 +206,8 @@ export default class HPImage extends Phaser.Physics.Arcade.Image implements IGam
 
     override setScale(scale: number) {
         super.setScale(scale)
+        this.shadowScaleX = scale
+        this.shadowScaleY = scale
         this.shadow?.setScale(scale)
         this.updateShadow()
         return this

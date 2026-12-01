@@ -3,7 +3,7 @@ import type MainScene from "../CodeLuna"
 import ModularRobot from "../bots/ModularRobot"
 import { BlockDefinition } from "../bots/parts-and-blocks/BlockDefinition"
 import type ModularBlock from "../bots/parts-and-blocks/ModularBlock"
-import { BLOCK_RES } from "./constants"
+import { BLOCK_RES, PIXELS_PER_METER, PLAYER_GRAB_RANGE_METERS } from "./constants"
 import GameGeometry from "./GameGeometry"
 import type HPImage from "./HPImage"
 import { xy } from "./XY"
@@ -60,4 +60,48 @@ export function summonFactoryBlock(scene: MainScene, source: HPImage, pointer: P
             .addEnemyCollider(scene.player))
         scene.sound.play("place")
     } else scene.cancelAction()
+}
+
+export function grabFreeBlockAtPointer(
+    scene: MainScene,
+    source: HPImage,
+    pointer: Phaser.Input.Pointer
+): ModularBlock | null {
+    const sourcePosition = source.getPosition()
+    const clickPosition = xy(pointer.worldX, pointer.worldY)
+    const maxDistance = PLAYER_GRAB_RANGE_METERS * PIXELS_PER_METER
+    let nearest: ModularBlock | null = null
+    let nearestDistance = Infinity
+
+    for (const robot of scene.robots) {
+        if (robot.blocks.length !== 1) continue
+        const block = robot.blocks[0]
+        if (!block.image.active || !block.image.getBounds().contains(clickPosition.x, clickPosition.y)) continue
+        const distance = GameGeometry.distanceBetween(sourcePosition, block.image.getPosition())
+        if (distance <= maxDistance && distance < nearestDistance) {
+            nearest = block
+            nearestDistance = distance
+        }
+    }
+
+    return nearest
+}
+
+export function weldDroppedBlock(scene: MainScene, block: ModularBlock) {
+    const candidates: ModularBlock[] = []
+    for (const robot of scene.robots) {
+        if (robot === block.robot) continue
+        for (const other of robot.blocks) {
+            const dx = Math.abs(block.image.x - other.image.x)
+            const dy = Math.abs(block.image.y - other.image.y)
+            const adjacent = (Math.abs(dx - BLOCK_RES) <= 2 && dy < BLOCK_RES / 2) ||
+                (Math.abs(dy - BLOCK_RES) <= 2 && dx < BLOCK_RES / 2)
+            if (adjacent) candidates.push(other)
+        }
+    }
+
+    candidates.sort((a, b) =>
+        GameGeometry.distanceBetween(a.image.getPosition(), block.image.getPosition()) -
+        GameGeometry.distanceBetween(b.image.getPosition(), block.image.getPosition()))
+    return candidates.some(other => other.connectRobotAt(block))
 }

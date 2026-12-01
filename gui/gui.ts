@@ -159,9 +159,14 @@ export default class GUI {
 
     private initHud() {
         this.hud = new UIColumn(this.scene, TEXT_SPACING, TEXT_SPACING, true)
-            .addIconStatLine('icon-lunestone', 'x', () => this.mainStats.getLunestone())
-            .addIconStatLine('icon-refined-cosmorite', 'x', () => this.mainStats.getGas())
-            .addIconStatLine('part-battery', 'x', () => this.mainStats.getEnergyUseMs() * 1000)
+            .addIconStatLine(
+                'icon-lunestone', 'x', () => this.mainStats.getLunestone(),
+                0, GameConstants.ui.hudStatFontSize, undefined, undefined, GameConstants.ui.hudStatIconScale
+            )
+            .addIconStatLine(
+                'icon-refined-cosmorite', 'x', () => this.mainStats.getGas(),
+                0, GameConstants.ui.hudStatFontSize, undefined, undefined, GameConstants.ui.hudStatIconScale
+            )
         this.menuButton = this.scene.add.text(WINDOW.x - TEXT_SPACING, TEXT_SPACING, "Menu", {
             fontFamily: "monospace",
             fontSize: `${GameConstants.ui.defaultFontSize}px`,
@@ -392,8 +397,9 @@ export default class GUI {
         } else {
             this.toggleFactoryGUI(false)
             if (closest.guiState === GuiState.notifying) {
-                this.messageOpenFactoryGUI.setPosition(closest.image.x, closest.image.y).setVisible(true)
-                this.factoryOutline.setPosition(closest.image.x, closest.image.y).setVisible(true)
+                const y = closest.image.y - BLOCK_RES / 2
+                this.messageOpenFactoryGUI.setPosition(closest.image.x, y).setVisible(true)
+                this.factoryOutline.setPosition(closest.image.x, y).setVisible(true)
             } else {
                 this.hideFactoryNotifier()
             }
@@ -484,7 +490,10 @@ export default class GUI {
                 break
             case GuiState.notifying:
                 this.toggleRobotGUI(false)
-                this.updateCpuNotifier(cpu.parentBlock.image.x, cpu.parentBlock.image.y)
+                this.updateCpuNotifier(
+                    cpu.parentBlock.image.x,
+                    cpu.parentBlock.image.y - BLOCK_RES / 2
+                )
                 break
             case GuiState.closed:
                 this.hideCpuNotifier()

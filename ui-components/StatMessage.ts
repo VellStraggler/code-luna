@@ -271,24 +271,27 @@ export class UIIconStatLine extends StatMessage {
             .setDepth(GUI_DEPTH)
     }
 
+    public setIconScale(scale: number): this {
+        this.iconObject.setScale(scale)
+        return this.setPosition(this.iconObject.x, this.iconObject.y)
+    }
+
     public override getNextLineXY(): XY {
         return xy(this.iconObject.x, this.iconObject.y + TEXT_SPACING)
     }
 
     public override setPosition(x: number, y: number): this {
-        const dx = x - this.iconObject.x
-        const dy = y - this.iconObject.y
         this.iconObject.setPosition(x, y)
-        super.setPosition(this.textObject.x + dx, this.textObject.y + dy)
+        super.setPosition(x + this.iconObject.displayWidth + TEXT_SPACING, y)
         return this
     }
 
     public override getWidth() {
-        return Math.max(this.iconObject.width, super.getWidth() + TEXT_SPACING)
+        return this.iconObject.displayWidth + TEXT_SPACING + super.getWidth()
     }
 
     public override getHeight() {
-        return Math.max(this.iconObject.height, super.getHeight())
+        return Math.max(this.iconObject.displayHeight, super.getHeight())
     }
 
     public override getObjects(): UIObject[] {

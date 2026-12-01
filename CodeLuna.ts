@@ -19,7 +19,13 @@ import PublicChat from './main/PublicChat'
 import ResourceDrop from './main/ResourceDrop'
 import MyColors from './main/MyColors'
 import { audioAssetUrl, loadAssets } from './main/AssetLoader'
-import { summonFactoryBlock, weldAtPointer } from './main/RobotInteractions'
+import {
+    grabFreeBlockAtPointer,
+    summonFactoryBlock,
+    weldAtPointer,
+    weldDroppedBlock
+} from './main/RobotInteractions'
+import type ModularBlock from './bots/parts-and-blocks/ModularBlock'
 import { createGroundRocks, damagePlayerOnGroundRocks } from './main/GroundRocks'
 import { randomizeGroundTiles } from './main/GroundTiles'
 import MainMenu from './main/MainMenu'
@@ -312,6 +318,7 @@ export default class MainScene extends Phaser.Scene {
         this.mainStats.deltaDrainGas(delta)
         this.updateResourceDrops(delta)
         this.updateRobots(time, delta)
+        this.controls.updateGrabbedBlock()
         this.animateScene = false
     }
 
@@ -403,6 +410,14 @@ export default class MainScene extends Phaser.Scene {
 
     public async weldAtMousePosition(sourceImage: HPImage, pointer: Phaser.Input.Pointer) {
         weldAtPointer(this, sourceImage, pointer)
+    }
+
+    public grabFreeBlockAtPointer(sourceImage: HPImage, pointer: Phaser.Input.Pointer) {
+        return grabFreeBlockAtPointer(this, sourceImage, pointer)
+    }
+
+    public weldDroppedBlock(block: ModularBlock) {
+        return weldDroppedBlock(this, block)
     }
 
     public debug_summonBlock(sourceImage: HPImage, pointer: Phaser.Input.Pointer) {
