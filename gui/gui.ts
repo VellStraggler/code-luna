@@ -119,6 +119,7 @@ export default class GUI {
         this.initMessageOpenCPU()
         this.initMessageOpenFactory()
         this.hideAll()
+        this.selectToolbarItem(3)
 
         const closeOnEscape = (event: KeyboardEvent) => this.onEscape(event)
         window.addEventListener("keydown", closeOnEscape, true)

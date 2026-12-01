@@ -10,7 +10,7 @@ export default class Handbook {
     private readonly pageNumber: HTMLSpanElement
     private readonly back: HTMLButtonElement
     private readonly next: HTMLButtonElement
-    private positionX = GameConstants.handbook.horizontalMargin
+    private positionX = (WINDOW.x - GameConstants.handbook.width) / 2
     private positionY = (WINDOW.y - GameConstants.handbook.height) / 2
     private scaleX = 1
     private scaleY = 1
@@ -164,6 +164,7 @@ export default class Handbook {
     private render() {
         this.title.textContent = GameConstants.handbookPages[this.page].title
         this.body.textContent = GameConstants.handbookPages[this.page].body
+        this.body.scrollTop = 0
         this.pageNumber.textContent = `${this.page + 1} / ${GameConstants.handbookPages.length}`
         this.back.style.opacity = this.page === 0
             ? String(GameConstants.handbook.pageDisabledOpacity)
