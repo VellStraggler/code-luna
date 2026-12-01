@@ -157,6 +157,7 @@ export default class MainScene extends Phaser.Scene {
 
         const start = startingPositions(this.ground.getBounds(), DEBUG_MODE, this.textures.get("structure-base").get().height)
         this.createPlayer(start.player.x, start.player.y)
+        this.GUI.selectToolbarItem(3)
         const clearAreas = [start.base, start.player]
         if (DEBUG_MODE) clearAreas.push(xy(GameConstants.game.initialOreX, GameConstants.game.initialOreY))
         this.groundRocks = createGroundRocks(this, this.ground, clearAreas)
