@@ -160,11 +160,11 @@ export default class GUI {
     private initHud() {
         this.hud = new UIColumn(this.scene, TEXT_SPACING, TEXT_SPACING, true)
             .addIconStatLine(
-                'icon-lunestone', 'x', () => this.mainStats.getLunestone(),
+                'icon-lunestone', 'x ', () => this.mainStats.getLunestone(),
                 0, GameConstants.ui.hudStatFontSize, undefined, undefined, GameConstants.ui.hudStatIconScale
             )
             .addIconStatLine(
-                'icon-refined-cosmorite', 'x', () => this.mainStats.getGas(),
+                'icon-refined-cosmorite', 'x ', () => this.mainStats.getGas(),
                 0, GameConstants.ui.hudStatFontSize, undefined, undefined, GameConstants.ui.hudStatIconScale
             )
         this.menuButton = this.scene.add.text(WINDOW.x - TEXT_SPACING, TEXT_SPACING, "Menu", {

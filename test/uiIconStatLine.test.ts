@@ -40,6 +40,9 @@ function createScene() {
         scaleY: 1,
         get displayWidth() { return this.width * this.scaleX },
         get displayHeight() { return this.height * this.scaleY },
+        getBounds() {
+            return { right: this.x + this.displayWidth }
+        },
         setScale(scale: number) {
             this.scaleX = scale
             this.scaleY = scale
@@ -69,10 +72,10 @@ describe("icon stat line spacing", () => {
         const line = new UIIconStatLine(createScene(), 10, 20, "icon", "x", () => 1)
 
         line.setIconScale(1.5)
-        expect(line.textObject.x).toBe(10 + 24 + TEXT_SPACING)
+        expect(line.textObject.x).toBe(line.iconObject.getBounds().right + TEXT_SPACING)
 
         line.setPosition(30, 40)
-        expect(line.textObject.x).toBe(30 + 24 + TEXT_SPACING)
+        expect(line.textObject.x).toBe(line.iconObject.getBounds().right + TEXT_SPACING)
         expect(line.textObject.y).toBe(40)
     })
 })

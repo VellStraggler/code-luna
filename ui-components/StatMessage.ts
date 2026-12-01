@@ -282,7 +282,7 @@ export class UIIconStatLine extends StatMessage {
 
     public override setPosition(x: number, y: number): this {
         this.iconObject.setPosition(x, y)
-        super.setPosition(x + this.iconObject.displayWidth + TEXT_SPACING, y)
+        super.setPosition(this.iconObject.getBounds().right + TEXT_SPACING, y)
         return this
     }
 
