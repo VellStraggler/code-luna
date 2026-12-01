@@ -107,7 +107,7 @@ export default class Handbook {
         }
         this.back = makeButton("\u25c0", GameConstants.text.handbookPrevious, () => this.turn(-1))
         this.next = makeButton("\u25b6", GameConstants.text.handbookNext, () => this.turn(1))
-        const closeButton = makeButton("X", GameConstants.text.handbookClose, close)
+        const closeButton = makeButton("x", GameConstants.text.handbookClose, close)
         closeButton.className = "handbook-close"
         footer.append(this.back, this.pageNumber, this.next)
         this.element.append(dragBar, this.title, this.body, footer, closeButton)

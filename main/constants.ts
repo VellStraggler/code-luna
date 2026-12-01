@@ -296,7 +296,7 @@ export default class GameConstants {
         launchGasLabel: "Stored gas",
         launchPayloadLabel: "Payload",
         deployRocket: (gasCost: number) => `[Deploy (costs ${gasCost})]`,
-        closeMonitor: "X",
+        closeMonitor: "x",
         resourcePrefix: "x ",
         openMonitorPrompt: "open\n\n\nmonitor",
         openFactoryPrompt: "open\n\n\nfactory",
