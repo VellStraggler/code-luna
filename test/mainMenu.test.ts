@@ -256,7 +256,10 @@ describe("main menu", () => {
         expect(labels).toContain("Code Luna")
         expect(labels).toContain("Continue (100/1000, 4 robots)")
         expect(labels.indexOf("Continue (100/1000, 4 robots)")).toBeLessThan(labels.indexOf("Start New"))
-        expect(buttons.map(button => button.y)).toEqual([WINDOW_HALF.y, WINDOW_HALF.y + 60])
+        expect(labels.indexOf("Start New")).toBeLessThan(labels.indexOf("Sandbox mode"))
+        expect(buttons.map(button => button.y)).toEqual([
+            WINDOW_HALF.y, WINDOW_HALF.y + 60, WINDOW_HALF.y + 120
+        ])
         expect(menu.load.image).not.toHaveBeenCalled()
         expect(menu.load.audio).not.toHaveBeenCalled()
         expect(start).not.toHaveBeenCalled()
@@ -265,24 +268,30 @@ describe("main menu", () => {
         expect(start).toHaveBeenCalledExactlyOnceWith("MainScene")
     })
 
-    it("clears progress before starting a new game and ignores duplicate clicks", () => {
+    it("clears saved progress before starting a normal new game", () => {
         const { buttons, start } = createMenu({ gasToShip: 100, robots: 4 })
-        vi.mocked(RobotCache.clear).mockImplementation(() => {
-            expect(start).not.toHaveBeenCalled()
-        })
-        buttons[1].handlers.pointerdown()
         buttons[1].handlers.pointerdown()
         expect(RobotCache.clear).toHaveBeenCalledOnce()
         expect(start).toHaveBeenCalledExactlyOnceWith("MainScene")
     })
 
-    it("omits continue without a save but allows a new game", () => {
+    it("starts sandbox mode without clearing normal saved progress", () => {
+        const { buttons, start } = createMenu({ gasToShip: 100, robots: 4 })
+        buttons[2].handlers.pointerdown()
+        expect(RobotCache.clear).not.toHaveBeenCalled()
+        expect(start).toHaveBeenCalledExactlyOnceWith("MainScene", { sandbox: true })
+    })
+
+    it("omits continue without a save and offers sandbox mode", () => {
         const { buttons, labels, start } = createMenu(null)
-        expect(buttons).toHaveLength(1)
+        expect(buttons).toHaveLength(2)
         expect(buttons[0].y).toBe(WINDOW_HALF.y)
+        expect(buttons[1].y).toBe(WINDOW_HALF.y + 60)
         expect(labels.some(label => label.startsWith("Continue"))).toBe(false)
-        buttons[0].handlers.pointerdown()
-        expect(start).toHaveBeenCalledExactlyOnceWith("MainScene")
+        expect(labels).toContain("Sandbox mode")
+        expect(labels).toContain("Start New")
+        buttons[1].handlers.pointerdown()
+        expect(start).toHaveBeenCalledExactlyOnceWith("MainScene", { sandbox: true })
     })
 
     it("stays on the menu if saved progress cannot be cleared", () => {

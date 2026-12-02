@@ -7,7 +7,7 @@ import Player from "./player/Player"
 import PlayerBase from "./player/PlayerBase"
 import GUI from "./gui/gui"
 import HPImage from './main/HPImage'
-import GameConstants, { WINDOW, LASER_TEST_MS, FRAME_TIME_MS, GAME_SPEED, MINING_RATE_MS, GAS_MINE_RATE, STONE_MINE_RATE, BLOCK_DEPTH, TELEPORT_RANGE } from './main/constants'
+import GameConstants, { WINDOW, LASER_TEST_MS, FRAME_TIME_MS, GAME_SPEED, MINING_RATE_MS, GAS_MINE_RATE, STONE_MINE_RATE, BLOCK_DEPTH, TELEPORT_RANGE, SANDBOX_GAME_SPEEDS } from './main/constants'
 import IGameFighter from './bots/contracts/IGameFighter'
 import { XY, xy } from './main/XY'
 import LaserShot from './bots/LaserShot'
@@ -58,9 +58,12 @@ export default class MainScene extends Phaser.Scene {
     private controls!: Controls
     typing = false
     paused = false
+    isSandbox = false
+    gameSpeed: typeof SANDBOX_GAME_SPEEDS[number] = 1
 
     animateScene = false
     prevFrameTime: number = 0
+    private gameElapsedMs = 0
     private prevShotTime: number = 0
     private robotCache!: RobotCache
     private lastRobotSave = 0
@@ -90,7 +93,12 @@ export default class MainScene extends Phaser.Scene {
         this.painSound = new Audio(audioAssetUrl(baseUrl, "pain"))
     }
     
-    create() {
+    create(data: { sandbox?: boolean } = {}) {
+        this.isSandbox = data.sandbox === true
+        this.gameSpeed = 1
+        this.physics.world.timeScale = 1
+        this.time.timeScale = 1
+        this.gameElapsedMs = 0
         this.paused = false
         this.typing = false
         this.lasers = []
@@ -154,14 +162,17 @@ export default class MainScene extends Phaser.Scene {
         this.mainStats = new MainStats(
             GameConstants.game.initialResourceAmount,
             GameConstants.game.initialResourceAmount,
-            () => this.cancelAction()
+            () => this.cancelAction(),
+            this.isSandbox
         )
         this.GUI = new GUI(this, this.mainStats)
         camera.ignore(this.GUI.getUILayer())
 
         this.createGround()
 
-        const start = startingPositions(this.ground.getBounds(), DEBUG_MODE, this.textures.get("structure-base").get().height)
+        const start = startingPositions(
+            this.ground.getBounds(), DEBUG_MODE, this.textures.get("structure-base").get().height, this.isSandbox
+        )
         this.createPlayer(start.player.x, start.player.y)
         const clearAreas = [start.base, start.player]
         if (DEBUG_MODE) clearAreas.push(xy(GameConstants.game.initialOreX, GameConstants.game.initialOreY))
@@ -180,18 +191,21 @@ export default class MainScene extends Phaser.Scene {
             this.createOre(DEBUG_MODE)
         }
         this.robotCache = new RobotCache(this, () => this.GUI.showSaveWarning())
-        if (!this.robotCache.load() && start.starterRobot) this.robots.debug_createRobot()
+        const loadedSave = !this.isSandbox && this.robotCache.load()
+        if (!loadedSave && start.starterRobot) this.robots.debug_createRobot()
         const saveRobots = () => this.robotCache.save()
         const saveWhenHidden = () => {
             if (document.visibilityState === "hidden") saveRobots()
         }
-        window.addEventListener("pagehide", saveRobots)
-        document.addEventListener("visibilitychange", saveWhenHidden)
+        if (!this.isSandbox) {
+            window.addEventListener("pagehide", saveRobots)
+            document.addEventListener("visibilitychange", saveWhenHidden)
+        }
         this.events.once("shutdown", () => {
             this.drillSound.stop()
             this.walkSound.stop()
             this.robotMoveSound.stop()
-            saveRobots()
+            if (!this.isSandbox) saveRobots()
             window.removeEventListener("pagehide", saveRobots)
             document.removeEventListener("visibilitychange", saveWhenHidden)
         })
@@ -205,7 +219,7 @@ export default class MainScene extends Phaser.Scene {
         }
         this.events.on("resume", resumeGame)
         this.events.once("shutdown", () => this.events.off("resume", resumeGame))
-        this.GUI.selectToolbarItem(3)
+        if (!loadedSave && !this.isSandbox) this.GUI.selectToolbarItem(3)
     }
 
     pauseGame(menu: "PauseMenu" | "QuotaMenu" = "PauseMenu") {
@@ -216,8 +230,15 @@ export default class MainScene extends Phaser.Scene {
         if (movementControls) movementControls.hidden = true
         this.input.keyboard?.resetKeys()
         for (const sound of [this.drillSound, this.walkSound, this.robotMoveSound]) sound.pause()
-        this.scene.launch(menu)
+        this.scene.launch(menu, { sandbox: this.isSandbox })
         this.scene.pause()
+    }
+
+    setGameSpeed(speed: typeof SANDBOX_GAME_SPEEDS[number]) {
+        if (!this.isSandbox) return
+        this.gameSpeed = speed
+        this.physics.world.timeScale = 1 / speed
+        this.time.timeScale = speed
     }
 
     addWorldObject(object: Phaser.GameObjects.GameObject) {
@@ -245,8 +266,9 @@ export default class MainScene extends Phaser.Scene {
     }
 
     createGround() {
+        const worldSize = 5000 * (this.isSandbox ? GameConstants.game.sandboxWorldScale : 1)
         this.ground = this.add.tileSprite(
-            0, 600, 5000, 5000, 'tile-ground'
+            0, 600, worldSize, worldSize, 'tile-ground'
         )
         this.ground.setDepth(-100)
         this.addWorldObject(this.ground)
@@ -299,25 +321,27 @@ export default class MainScene extends Phaser.Scene {
             this.prevShotTime = time
         }
 
-        if(time > this.prevFrameTime + FRAME_TIME_MS) {
+        const scaledDelta = delta * this.gameSpeed
+        this.gameElapsedMs += scaledDelta
+        if(this.gameElapsedMs > this.prevFrameTime + FRAME_TIME_MS) {
             this.animateScene = true
-            this.prevFrameTime = time
+            this.prevFrameTime = this.gameElapsedMs
         }
         
         const playerWalking = this.controls.updateMovement(GAME_SPEED)
         this.player.updateDepth()
-        damagePlayerOnGroundRocks(this, this.groundRocks, playerWalking, delta)
+        if (!this.isSandbox) damagePlayerOnGroundRocks(this, this.groundRocks, playerWalking, scaledDelta)
         if (DEBUG_MODE && this.controls.spaceJustDown()) {
             this.debug_shootAllLasers()
         }
 
-        this.updateLasers(delta)
-        this.updateMiningSites(delta)
+        this.updateLasers(scaledDelta)
+        this.updateMiningSites(scaledDelta)
         this.GUI.updateBaseMonitor()
         this.GUI.update()
-        this.mainStats.deltaDrainGas(delta)
-        this.updateResourceDrops(delta)
-        this.updateRobots(time, delta)
+        this.mainStats.deltaDrainGas(scaledDelta)
+        this.updateResourceDrops(scaledDelta)
+        this.updateRobots(time, scaledDelta)
         this.controls.updateGrabbedBlock()
         this.animateScene = false
     }

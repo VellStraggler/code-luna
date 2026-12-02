@@ -85,6 +85,7 @@ export const RESOURCE_DROP_SPEED = 70
 
 // Movement and physics
 export const GAME_SPEED = 8000 / 60
+export const SANDBOX_GAME_SPEEDS = [0.25, 0.5, 1, 2, 5, 10] as const
 export const MAX_SPEED = 80
 export const DEFAULT_DRAG = 200
 
@@ -126,7 +127,7 @@ export const RESOURCE_TRANSFER_AMOUNT = 0.1
 export const BATTERY_SIZE = 10
 export const ENERGY_USE_MULT = 0.0001
 export const ENERGY_MS_PER_WHEEL = 0.0005 
-export const LASER_ENERGY_USE = 1
+export const LASER_ENERGY_USE = 0.25
 
 // Laser combat
 export const LASER_DAMAGE = 1
@@ -239,6 +240,8 @@ export default class GameConstants {
         initialOreY: 300,
         mineralDepositCount: 5,
         initialResourceAmount: 10,
+        sandboxWorldScale: 0.5,
+        sandboxMineralDepositCount: 1,
         robotSaveIntervalMs: 1000,
         robotMovementIdleTimeoutMs: 1000,
         robotMovementIdleCheckIntervalMs: 100,
@@ -383,6 +386,7 @@ export default class GameConstants {
             body: "Your goal is to gather Cosmorite gas and ship it back to Earth.\n\n" +
                 "Mine deposits yourself or build programmable robots. Return resources to the player base, " +
                 "then deploy gas until the quota is met.\n\n" +
+                "Sandbox mode gives you unlimited player resources, one mineral site, and adjustable game speed, with no quota or player damage.\n\n" +
                 "Move with WASD or the arrow keys. Select a tool from the numbered toolbar.\n\n" +
                 "Click a free block within 2 meters to carry it, then click again to drop it. Dropped blocks can weld to nearby robots."
         },

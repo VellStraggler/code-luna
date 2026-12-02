@@ -139,6 +139,12 @@ describe("ground rocks", () => {
             expect(start.starterRobot).toBe(false)
         })
 
+        it("uses one mineral site for sandbox mode", () => {
+            const start = startingPositions(bounds, false, 48, true)
+            expect(start.mineralCount).toBe(1)
+            expect(start.starterRobot).toBe(false)
+        })
+
         it("preserves the original debug spawn positions and rock clearances", () => {
             const start = startingPositions(bounds, true, 48)
             expect([start.base.x, start.base.y]).toEqual([BASE_POS.x, BASE_POS.y])

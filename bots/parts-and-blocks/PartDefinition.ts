@@ -19,7 +19,7 @@ export class PartDefinition implements IGameItemDefinition{
 
     public readonly offset: XY;
     
-    //                                    assetKey                  wgt  gas  stn  r&d energy-use
+    //                                          assetKey                  wgt  gas  stn  r&d energy-use
     static partCpu   =       new PartDefinition('part-cpu',               0.2, 3,   1,   1,  0)
     static partDrill =       new PartDefinition(PART_DRILL_NAME,          1,   3,   1,   1,  1  * ENERGY_USE_MULT, xy(0,-BLOCK_RES), 2)
     static partTransmitter = new PartDefinition('part-radio-transmitter', 0.2, 2,   0.5, 3,  0.5  * ENERGY_USE_MULT)

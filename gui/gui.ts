@@ -14,6 +14,7 @@ import Handbook from "./Handbook"
 import RobotChatPanel from "./RobotChatPanel"
 import UIStatLine from "../ui-components/StatMessage"
 import { getAcceleratedHoldBatch, isStorageCapacityReached } from "../main/gameRules"
+import GameSpeedSlider from "../main/GameSpeedSlider"
 
 type RobotResource = "storedLunestone" | "storedCosmorite"
 type NotifierTarget = CpuPart | FactoryBlock
@@ -23,7 +24,8 @@ export default class GUI {
 
     mainStats: MainStats
     public hud!: UIColumn
-    private quota!: UIColumn
+    private quota: UIColumn | null = null
+    private gameSpeedSlider: GameSpeedSlider | null = null
     private menuButton!: Phaser.GameObjects.Text
     private menuButtonElement!: HTMLButtonElement
     private chatPanel!: RobotChatPanel
@@ -175,12 +177,16 @@ export default class GUI {
             padding: { x: 10, y: 6 }
         }).setOrigin(1, 0).setScrollFactor(0).setDepth(GUI_DEPTH).setVisible(false)
         this.initMenuButton()
-        this.quota = new UIColumn(this.scene, this.menuButton.x - this.menuButton.width - TEXT_SPACING,
-            TEXT_SPACING, true, "right")
-            .addFormattedStatLine(() =>
-                `${GameConstants.text.gasQuotaLabel}: ${this.mainStats.gasToShip.toFixed(GameConstants.toolbar.statPrecision)}/${GameConstants.game.gasQuota}`,
-                GameConstants.ui.quotaFontSize
-            )
+        if (!this.scene.isSandbox) {
+            this.quota = new UIColumn(this.scene, this.menuButton.x - this.menuButton.width - TEXT_SPACING,
+                TEXT_SPACING, true, "right")
+                .addFormattedStatLine(() =>
+                    `${GameConstants.text.gasQuotaLabel}: ${this.mainStats.gasToShip.toFixed(GameConstants.toolbar.statPrecision)}/${GameConstants.game.gasQuota}`,
+                    GameConstants.ui.quotaFontSize
+                )
+        } else {
+            this.gameSpeedSlider = new GameSpeedSlider(this.scene, speed => this.scene.setGameSpeed(speed))
+        }
         this.baseArrow = this.scene.add.graphics().setScrollFactor(0).setDepth(GUI_DEPTH - 1)
     }
 
@@ -427,7 +433,7 @@ export default class GUI {
             this.baseMonitorDismissed = false
         }
         this.hud.update()
-        this.quota.update()
+        this.quota?.update()
         this.chatPanel.update()
         this.selectNotifierTarget()
         this.updateFactoryGUI()
@@ -979,7 +985,11 @@ export default class GUI {
 
     public getUILayer(): Phaser.GameObjects.Layer  {
         const uiLayer = this.scene.add.layer(this.hud.getAsGameObjects())
-        uiLayer.add([...this.quota.getAsGameObjects(), this.menuButton, this.baseArrow, ...this.playerTools.getAsGameObjects()])
+        uiLayer.add([
+            ...(this.quota?.getAsGameObjects() ?? []),
+            ...(this.gameSpeedSlider?.getGameObjects() ?? []),
+            this.menuButton, this.baseArrow, ...this.playerTools.getAsGameObjects()
+        ])
         uiLayer.add(this.monitorContainer)
         return uiLayer
     }
@@ -1129,7 +1139,8 @@ export default class GUI {
                     const previousGas = this.mainStats.gasToShip
                     this.mainStats.gasToShip += amount
                     rocket.destroy()
-                    if (previousGas < GameConstants.game.gasQuota && this.mainStats.gasToShip >= GameConstants.game.gasQuota) {
+                    if (!this.scene.isSandbox && previousGas < GameConstants.game.gasQuota &&
+                        this.mainStats.gasToShip >= GameConstants.game.gasQuota) {
                         this.quotaAnnouncementPending = true
                         if (!this.launchInProgress) this.showQuotaAnnouncement()
                     }

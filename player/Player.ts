@@ -21,6 +21,11 @@ export default class Player extends HPImage {
         this.hurtSound = scene.painSound
     }
 
+    override takeDamage(damageAmount: number) {
+        if (this.scene.isSandbox) return
+        super.takeDamage(damageAmount)
+    }
+
     override updateShadow() {
         this.shadow?.setPosition(this.x, this.y)
     }

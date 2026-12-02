@@ -61,7 +61,7 @@ export default class MainMenu extends Phaser.Scene {
             color: MyColors.toCssHex(MyColors.white)
         }).setOrigin(1, 1)
 
-        const warning = this.add.text(WINDOW_HALF.x, WINDOW_HALF.y + 130, "", {
+        const warning = this.add.text(WINDOW_HALF.x, WINDOW_HALF.y + 160, "", {
             fontFamily: "monospace",
             fontSize: `${GameConstants.ui.buttonFontSize}px`,
             color: MyColors.toCssHex(MyColors.warning),
@@ -87,6 +87,11 @@ export default class MainMenu extends Phaser.Scene {
                 return
             }
             this.start()
+        })
+
+        addMenuButton(this, "Sandbox mode", WINDOW_HALF.y + (summary ? 120 : 60), () => {
+            if (this.starting) return
+            this.start("MainScene", { sandbox: true })
         })
 
     }
@@ -127,10 +132,11 @@ export default class MainMenu extends Phaser.Scene {
         }
     }
 
-    private start() {
+    private start(scene = "MainScene", data?: object) {
         if (this.starting) return
         this.starting = true
-        this.scene.start("MainScene")
+        if (data === undefined) this.scene.start(scene)
+        else this.scene.start(scene, data)
     }
 
 }

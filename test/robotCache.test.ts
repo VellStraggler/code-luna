@@ -22,6 +22,7 @@ function createScene() {
     return {
         player,
         mainStats: new MainStats(10, 10),
+        mineSites: [],
         robots: { robots: [] },
         time: { now: 0 }
     } as any
@@ -106,6 +107,27 @@ describe("local game cache", () => {
             gasToShip: 100
         })
         expect(warn).not.toHaveBeenCalled()
+    })
+
+    it("saves and restores mineral-site positions", () => {
+        createStorage()
+        const scene = createScene()
+        scene.mineSites = [
+            { x: -120, y: 450, setPosition(x: number, y: number) { this.x = x; this.y = y }, body: { reset: vi.fn() } },
+            { x: 900, y: -35, setPosition(x: number, y: number) { this.x = x; this.y = y }, body: { reset: vi.fn() } }
+        ]
+        new RobotCache(scene, vi.fn()).save()
+
+        const restored = createScene()
+        restored.mineSites = [
+            { x: 1, y: 2, setPosition: vi.fn(), body: { reset: vi.fn() } },
+            { x: 3, y: 4, setPosition: vi.fn(), body: { reset: vi.fn() } }
+        ]
+        expect(new RobotCache(restored, vi.fn()).load()).toBe(true)
+        expect(restored.mineSites[0].setPosition).toHaveBeenCalledExactlyOnceWith(-120, 450)
+        expect(restored.mineSites[0].body.reset).toHaveBeenCalledExactlyOnceWith(-120, 450)
+        expect(restored.mineSites[1].setPosition).toHaveBeenCalledExactlyOnceWith(900, -35)
+        expect(restored.mineSites[1].body.reset).toHaveBeenCalledExactlyOnceWith(900, -35)
     })
 
     it("loads older robot-only saves without changing player defaults", () => {

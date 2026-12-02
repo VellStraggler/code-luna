@@ -26,6 +26,7 @@ type SavedRobot = {
 type Save = {
     version: typeof GameConstants.persistence.version
     robots: SavedRobot[]
+    mineralSites?: Point[]
     player?: { position: Point }
     mainStats?: MainStatsSnapshot
 }
@@ -39,6 +40,8 @@ const partType = (name: unknown) => typeof name === "string" &&
 
 function validSave(value: any): value is Save {
     if (!value || value.version !== GameConstants.persistence.version || !Array.isArray(value.robots)) return false
+    if (value.mineralSites !== undefined &&
+        (!Array.isArray(value.mineralSites) || !value.mineralSites.every(point))) return false
     const hasPlayer = Object.hasOwn(value, "player")
     const hasStats = Object.hasOwn(value, "mainStats")
     if (hasPlayer !== hasStats) return false
@@ -183,6 +186,12 @@ export default class RobotCache {
                 this.scene.player.body?.reset(x, y)
                 this.scene.mainStats.restore(save.mainStats)
             }
+            for (const [index, position] of (save.mineralSites ?? []).entries()) {
+                const site = this.scene.mineSites[index]
+                if (!site) continue
+                site.setPosition(position.x, position.y)
+                site.body?.reset(position.x, position.y)
+            }
             return true
         } catch (error) {
             for (const robot of restored) robot.destroy(false)
@@ -202,6 +211,7 @@ export default class RobotCache {
                 version: GameConstants.persistence.version,
                 player: { position: { x: this.scene.player.x, y: this.scene.player.y } },
                 mainStats: this.scene.mainStats.snapshot(),
+                mineralSites: this.scene.mineSites.map(site => ({ x: site.x, y: site.y })),
                 robots: robots.map(robot => ({
                     position: { x: robot.position.x, y: robot.position.y },
                     direction: robot.movingDirectionRadians,

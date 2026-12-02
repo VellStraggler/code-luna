@@ -7,7 +7,7 @@ import QuotaMenu from "../main/QuotaMenu"
 
 afterEach(() => vi.unstubAllGlobals())
 
-function createMenu(Menu: typeof PauseMenu | typeof QuotaMenu = PauseMenu) {
+function createMenu(Menu: typeof PauseMenu | typeof QuotaMenu = PauseMenu, sandbox = false) {
     const windowTarget = new EventTarget()
     vi.stubGlobal("window", windowTarget)
     const buttons: Record<string, () => void>[] = []
@@ -37,7 +37,8 @@ function createMenu(Menu: typeof PauseMenu | typeof QuotaMenu = PauseMenu) {
         }
     })
 
-    menu.create()
+    if (Menu === PauseMenu) (menu as PauseMenu).create({ sandbox })
+    else menu.create()
     const escape = (repeat = false) => {
         const event = Object.assign(new Event("keydown", { cancelable: true }), {
             key: "Escape", repeat, isComposing: false
@@ -85,6 +86,15 @@ describe("pause menu", () => {
         expect(scene.start).toHaveBeenCalledExactlyOnceWith("MainMenu")
         expect(scene.resume).not.toHaveBeenCalled()
         shutdown()
+    })
+
+    it("resets the sandbox into a fresh sandbox scene", () => {
+        const { buttons, labels, scene } = createMenu(PauseMenu, true)
+        expect(labels).toEqual(["Paused", "Reset", "Main Menu", "Return to game"])
+        buttons[1].pointerdown()
+        expect(scene.stop).toHaveBeenCalledExactlyOnceWith("MainScene")
+        expect(scene.start).toHaveBeenCalledExactlyOnceWith("MainScene", { sandbox: true })
+        expect(scene.resume).not.toHaveBeenCalled()
     })
 
     it("returns on Escape, ignores repeats, and removes its listener on shutdown", () => {

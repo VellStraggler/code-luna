@@ -13,7 +13,12 @@ export default class MainStats {
 
     private energyUsePerMs: number = 0;
 
-    constructor(lunestone: number = 0, cosmoriteGas: number = 0, private onFailure: () => void = () => {}) {
+    constructor(
+        lunestone: number = 0,
+        cosmoriteGas: number = 0,
+        private onFailure: () => void = () => {},
+        private readonly unlimitedResources = false
+    ) {
         this.lunestone = lunestone;
         this.cosmoriteGas = cosmoriteGas;
 
@@ -30,13 +35,13 @@ export default class MainStats {
     }
 
     getGas() {
-        return this.cosmoriteGas;
+        return this.unlimitedResources ? Infinity : this.cosmoriteGas;
     }
     getLunestone() {
-        return this.lunestone;
+        return this.unlimitedResources ? Infinity : this.lunestone;
     }
     getCosmorite() {
-        return this.cosmoriteGas;
+        return this.getGas();
     }
 
     snapshot(): MainStatsSnapshot {
@@ -54,10 +59,12 @@ export default class MainStats {
     }
 
     incGas(amount: number) {
+        if (this.unlimitedResources) return
         if (amount < 0 && this.cosmoriteGas <= 0) this.onFailure()
         this.cosmoriteGas = Math.max(amount + this.cosmoriteGas, 0);
     }
     incLunestone(amount: number) {
+        if (this.unlimitedResources) return
         if (amount < 0 && this.lunestone <= 0) this.onFailure()
         this.lunestone = Math.max(amount + this.lunestone, 0);
     }
