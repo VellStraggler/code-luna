@@ -22,6 +22,7 @@ function createMenu(summary: { gasToShip: number, robots: number } | null) {
     const labels: string[] = []
     const texts: any[] = []
     const circles: any[] = []
+    const images: any[] = []
     const movementControls = { hidden: false }
     vi.stubGlobal("document", { getElementById: () => movementControls })
     const menu = new MainMenu()
@@ -30,14 +31,32 @@ function createMenu(summary: { gasToShip: number, robots: number } | null) {
         scene: { start },
         cameras: { main: { setBackgroundColor: vi.fn() } },
         add: {
-            circle: (x: number, y: number, radius: number, color: number) => {
-                const circle: any = { x, y, radius, color, visible: true }
+            circle: (x: number, y: number, radius: number, color: number, alpha?: number) => {
+                const circle: any = { x, y, radius, color, alpha, visible: true }
                 circle.setDepth = (depth: number) => { circle.depth = depth; return circle }
                 circle.setVisible = (visible: boolean) => { circle.visible = visible; return circle }
                 circle.setRadius = (radius: number) => { circle.radius = radius; return circle }
                 circle.setFillStyle = (color: number) => { circle.color = color; return circle }
+                circle.setStrokeStyle = (lineWidth: number, color: number, alpha = 1) => {
+                    circle.strokeWidth = lineWidth
+                    circle.strokeColor = color
+                    circle.strokeAlpha = alpha
+                    return circle
+                }
                 circles.push(circle)
                 return circle
+            },
+            image: (x: number, y: number, texture: string) => {
+                const image: any = { x, y, texture }
+                image.setScale = (scale: number) => { image.scale = scale; return image }
+                image.setDisplaySize = (width: number, height: number) => {
+                    image.displayWidth = width
+                    image.displayHeight = height
+                    return image
+                }
+                image.setTint = (tint: number) => { image.tint = tint; return image }
+                images.push(image)
+                return image
             },
             text: (x: number, y: number, label: string) => {
                 labels.push(label)
@@ -63,10 +82,54 @@ function createMenu(summary: { gasToShip: number, robots: number } | null) {
         load: { image: vi.fn(), audio: vi.fn() }
     })
     menu.create()
-    return { menu: menu as any, buttons, labels, texts, circles, movementControls, start }
+    return { menu: menu as any, buttons, labels, texts, circles, images, movementControls, start }
 }
 
 describe("main menu", () => {
+    it("loads the moon asset and preserves its visible size and shadow opacity", () => {
+        const { menu, images, circles } = createMenu(null)
+        menu.preload()
+        menu.create()
+        const moon = images.find(image => image.texture === "moon")
+        const earth = images.find(image => image.texture === "earth")
+        const shadow = circles.find(circle => circle.alpha === 0.8)
+        const visibleDiameter = ((224 - 32) + (221 - 29)) / 2 * moon.scale
+
+        expect(menu.load.image).toHaveBeenCalledWith("moon", `${import.meta.env.BASE_URL}assets/moon.png`)
+        expect(menu.load.image).toHaveBeenCalledWith("earth", `${import.meta.env.BASE_URL}assets/earth.png`)
+        expect(visibleDiameter).toBeCloseTo(WINDOW.x)
+        expect(moon.x + ((32 + 224) / 2 - 128) * moon.scale).toBeCloseTo(WINDOW_HALF.x)
+        expect(moon.y + ((29 + 221) / 2 - 128) * moon.scale)
+            .toBeCloseTo(WINDOW.y - WINDOW.y * 0.4 + WINDOW_HALF.x)
+        const moonOutline = circles.find(circle => circle.strokeWidth === 11)
+        const earthOutline = circles.find(circle => circle.strokeWidth === 1)
+        expect(moonOutline).toMatchObject({
+            x: WINDOW_HALF.x,
+            y: WINDOW.y - WINDOW.y * 0.4 + WINDOW_HALF.x,
+            color: MyColors.black,
+            alpha: 0,
+            strokeColor: MyColors.black,
+            strokeAlpha: 1
+        })
+        expect(moonOutline.radius).toBeCloseTo(((224 - 32) / 2 - 4) * moon.scale + 1)
+        expect(earthOutline).toMatchObject({
+            x: earth.x,
+            y: earth.y,
+            radius: 12,
+            color: MyColors.black,
+            alpha: 0,
+            strokeColor: MyColors.black,
+            strokeAlpha: 1
+        })
+        expect(moon.maskTexture).toBeUndefined()
+        expect(earth.maskTexture).toBeUndefined()
+        expect(earth.displayWidth).toBe(24)
+        expect(earth.displayHeight).toBe(24)
+        expect(circles.some(circle => circle.color === 0x888888 || circle.color === MyColors.blue)).toBe(false)
+        expect(shadow.color).toBe(MyColors.black)
+        expect(shadow.alpha).toBe(0.8)
+    })
+
     it("places the studio credit at the bottom right", () => {
         const { texts } = createMenu(null)
         const credit = texts.find(text => text.label === "made by Soulwell Studios © 2026")
@@ -102,17 +165,17 @@ describe("main menu", () => {
     })
 
     it("moves the larger sun fully through both screen edges without popping into view", () => {
-        const { menu, circles, movementControls } = createMenu(null)
+        const { menu, circles, images, movementControls } = createMenu(null)
         const sun = circles.find(circle => circle.color === MyColors.white && circle.radius === 80)
-        const planet = circles.find(circle => circle.color === MyColors.blue)
-        const planetX = planet.x
+        const earth = images.find(image => image.texture === "earth")
+        const earthX = earth.x
         expect(movementControls.hidden).toBe(true)
         expect(sun.radius).toBe(80)
         expect(sun.x + sun.radius).toBe(0)
         expect(sun.y).toBe(WINDOW_HALF.y)
         expect(sun.depth).toBeLessThan(0)
-        expect(planet.y).toBe(sun.y + 44)
-        expect(planet.depth ?? 0).toBeGreaterThan(sun.depth)
+        expect(earth.y).toBe(sun.y + 44)
+        expect(earth.depth ?? 0).toBeGreaterThan(sun.depth)
         menu.update(100, 100)
         expect(sun.visible).toBe(true)
         expect(sun.x + sun.radius).toBeGreaterThan(0)
@@ -137,14 +200,14 @@ describe("main menu", () => {
         menu.update(10100, 100)
         expect(sun.x + sun.radius).toBeGreaterThan(0)
         expect(sun.x).toBeLessThan(0)
-        expect(planet.x).toBe(planetX)
+        expect(earth.x).toBe(earthX)
     })
 
     it("darkens the planet on contact and restores it as the sun leaves", () => {
-        const { menu, circles } = createMenu(null)
-        const planet = circles.find(circle => circle.color === MyColors.blue)
+        const { menu, circles, images } = createMenu(null)
+        const earth = images.find(image => image.texture === "earth")
         const sun = circles.find(circle => circle.color === MyColors.white && circle.radius === 80)
-        const offset = (distance: number) => Math.sqrt(distance ** 2 - (planet.y - sun.y) ** 2)
+        const offset = (distance: number) => Math.sqrt(distance ** 2 - (earth.y - sun.y) ** 2)
         const timeAt = (x: number) => (x + sun.radius) / (WINDOW.x + 2 * sun.radius) * 5000
         let last = 0
         const advance = (x: number) => {
@@ -152,29 +215,30 @@ describe("main menu", () => {
             menu.update(time, time - last)
             last = time
         }
-        advance(planet.x - offset(93))
-        expect(planet.color).toBe(MyColors.blue)
-        advance(planet.x - offset(80))
-        expect(planet.color).toBeGreaterThanOrEqual(0x00007f)
-        expect(planet.color).toBeLessThanOrEqual(0x000080)
-        advance(planet.x - offset(68))
-        expect(planet.color).toBe(MyColors.black)
-        advance(planet.x + offset(68))
-        expect(planet.color).toBe(MyColors.black)
-        advance(planet.x + offset(80))
-        expect(planet.color).toBeGreaterThanOrEqual(0x00007f)
-        expect(planet.color).toBeLessThanOrEqual(0x000080)
-        advance(planet.x + offset(93))
-        expect(planet.color).toBe(MyColors.blue)
+        advance(earth.x - offset(93))
+        expect(earth.tint).toBe(0xffffff)
+        advance(earth.x - offset(80))
+        expect(earth.tint).toBeGreaterThanOrEqual(0x7f7f7f)
+        expect(earth.tint).toBeLessThanOrEqual(0x808080)
+        advance(earth.x - offset(68))
+        expect(earth.tint).toBe(MyColors.black)
+        advance(earth.x + offset(68))
+        expect(earth.tint).toBe(MyColors.black)
+        advance(earth.x + offset(80))
+        expect(earth.tint).toBeGreaterThanOrEqual(0x7f7f7f)
+        expect(earth.tint).toBeLessThanOrEqual(0x808080)
+        advance(earth.x + offset(93))
+        expect(earth.tint).toBe(0xffffff)
         menu.update(5000, 5000 - last)
-        expect(planet.color).toBe(MyColors.blue)
+        expect(earth.tint).toBe(0xffffff)
     })
 
     it("keeps the moon's top edge and moves its contained shadow opposite the sun", () => {
         const { menu, circles } = createMenu(null)
-        const moon = circles.find(circle => circle.color === 0x888888)
-        const shadow = circles.find(circle => circle.color === 0x222222)
-        expect(moon.y - moon.radius).toBe(WINDOW.y - WINDOW.y * 0.4)
+        const outline = circles.find(circle => circle.strokeWidth === 11)
+        const moon = { x: outline.x, y: outline.y, radius: outline.radius - outline.strokeWidth / 2 }
+        const shadow = circles.find(circle => circle.alpha === 0.8)
+        expect(moon.y - moon.radius).toBeGreaterThan(WINDOW.y - WINDOW.y * 0.4)
         expect(shadow.radius).toBeLessThan(moon.radius)
         expect(shadow.y).toBeLessThan(moon.y)
         const expectVisibleContact = (side: -1 | 1) => {
@@ -236,8 +300,9 @@ describe("main menu", () => {
 
     it("eases the shadow's expansion and contraction independently", () => {
         const { menu, circles } = createMenu(null)
-        const moon = circles.find(circle => circle.color === 0x888888)
-        const shadow = circles.find(circle => circle.color === 0x222222)
+        const outline = circles.find(circle => circle.strokeWidth === 11)
+        const moon = { x: outline.x, y: outline.y, radius: outline.radius - outline.strokeWidth / 2 }
+        const shadow = circles.find(circle => circle.alpha === 0.8)
         const startX = shadow.x
         const startRadius = shadow.radius
         const check = (time: number, xFraction: number, radiusFraction: number) => {

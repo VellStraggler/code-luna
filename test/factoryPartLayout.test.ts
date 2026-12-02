@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest"
-import { BLOCK_RES, Dirs } from "../main/constants"
+import GameConstants, { BLOCK_RES, Dirs } from "../main/constants"
 import { xy } from "../main/XY"
 
 vi.mock("phaser", () => ({}))
@@ -13,7 +13,7 @@ import FactoryBlock, { PrintStrings } from "../bots/parts-and-blocks/FactoryBloc
 import { ModularPart } from "../bots/parts-and-blocks/ModularPart"
 import { PartDefinition } from "../bots/parts-and-blocks/PartDefinition"
 
-function printParts(parts: PartDefinition[], partLimit = 4) {
+function printParts(parts: PartDefinition[], partLimit = 4, selectedBlock: any = { partLimit, gasCost: 0, stoneCost: 0 }) {
     const block: any = {
         modularParts: [],
         addPart(_scene: unknown, type: PartDefinition) {
@@ -30,7 +30,7 @@ function printParts(parts: PartDefinition[], partLimit = 4) {
     factory.image = { active: true }
     factory.robot = { blocks: [factory] }
     factory.localPos = xy()
-    factory.selectedBlock = { partLimit, gasCost: 0, stoneCost: 0 }
+    factory.selectedBlock = selectedBlock
     factory.selectedParts = new Set(parts)
     factory.outputDirection = Dirs.down
     factory.fromUser = true
@@ -80,5 +80,13 @@ describe("factory part layout", () => {
         expect(printParts([PartDefinition.partDrill]).block.modularParts[0].localPos).toEqual(xy())
         expect(printParts([PartDefinition.partDrill, PartDefinition.partCpu], 1).result)
             .toBe(PrintStrings.tooManyParts(1))
+    })
+
+    it("does not print when no block is selected", () => {
+        vi.mocked(ModularRobot.create).mockClear()
+        const { result, sound } = printParts([], 0, null)
+        expect(result).toBe(GameConstants.text.factoryNoBlockSelected)
+        expect(ModularRobot.create).not.toHaveBeenCalled()
+        expect(sound.play).not.toHaveBeenCalled()
     })
 })

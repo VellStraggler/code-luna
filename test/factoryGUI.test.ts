@@ -46,6 +46,17 @@ describe("factory GUI block selection", () => {
         expect(gui.partButtons.get(PartDefinition.partCpu).classList.toggle).toHaveBeenLastCalledWith("selected", false)
     })
 
+    it("deselects the selected block and disables part selection without one", () => {
+        const { gui, factory } = createGUI()
+        gui.blockButtons.get(BlockDefinition.frame).click()
+        expect(factory.selectedBlock).toBeNull()
+        expect(factory.selectedParts.size).toBe(0)
+        expect(gui.blockLabel.textContent).toBe("Block type: None, Storage: 0")
+        expect(gui.partLabel.textContent).toBe("Parts (0/0):")
+        expect(gui.partButtons.get(PartDefinition.partCpu).disabled).toBe(true)
+        expect(gui.status.textContent).toBe("Select a block first.")
+    })
+
     it("retains the selection when it fits", () => {
         const { gui, factory } = createGUI()
         gui.blockButtons.get(BlockDefinition.sleek).click()
@@ -85,6 +96,24 @@ describe("factory GUI block selection", () => {
         expect([...factory.selectedParts]).toEqual([PartDefinition.partDrill, PartDefinition.partTransmitter])
         expect(cpu.disabled).toBe(true)
         expect(gui.partLabel.textContent).toBe("Parts (2/2): Drill, Radio Transmitter")
+    })
+
+    it("replaces a selected part when the block has one part slot", () => {
+        const { gui, factory } = createGUI()
+        factory.selectedBlock = BlockDefinition.aluminum
+        factory.selectedParts.clear()
+        gui.update()
+        const cpu = gui.partButtons.get(PartDefinition.partCpu)
+        const drill = gui.partButtons.get(PartDefinition.partDrill)
+
+        cpu.click()
+        expect([...factory.selectedParts]).toEqual([PartDefinition.partCpu])
+        expect(drill.disabled).toBe(false)
+        drill.click()
+
+        expect([...factory.selectedParts]).toEqual([PartDefinition.partDrill])
+        expect(cpu.disabled).toBe(false)
+        expect(gui.partLabel.textContent).toBe("Parts (1/1): Drill")
     })
 
     it("disables all part choices for a block with no part slots", () => {

@@ -9,21 +9,36 @@ const SUN_TRAVEL_MS = 5000
 const SUN_HIDDEN_MS = 5000
 const MOON_RADIUS = WINDOW_HALF.x
 const MOON_Y = WINDOW.y - WINDOW.y * 0.4 + MOON_RADIUS
-const SHADOW_RADIUS = MOON_RADIUS * 0.9
+const MOON_TEXTURE_SIZE = 256
+const MOON_TEXTURE_BOUNDS = { left: 32, top: 29, right: 224, bottom: 221 }
+const MOON_TEXTURE_VISIBLE_WIDTH = MOON_TEXTURE_BOUNDS.right - MOON_TEXTURE_BOUNDS.left
+const MOON_TEXTURE_VISIBLE_HEIGHT = MOON_TEXTURE_BOUNDS.bottom - MOON_TEXTURE_BOUNDS.top
+const MOON_TEXTURE_SCALE = 2 * MOON_RADIUS /
+    ((MOON_TEXTURE_VISIBLE_WIDTH + MOON_TEXTURE_VISIBLE_HEIGHT) / 2)
+const MOON_TEXTURE_EDGE_INSET = 4
+const MOON_EDGE_DIAMETER_ADJUSTMENT = 2
+const MOON_EDGE_RADIUS = (MOON_TEXTURE_VISIBLE_WIDTH / 2 - MOON_TEXTURE_EDGE_INSET) * MOON_TEXTURE_SCALE +
+    MOON_EDGE_DIAMETER_ADJUSTMENT / 2
+const MOON_EDGE_STROKE_WIDTH = 11
+const MOON_INNER_RADIUS = MOON_EDGE_RADIUS - MOON_EDGE_STROKE_WIDTH / 2
+const MOON_TEXTURE_CENTER_X = (MOON_TEXTURE_BOUNDS.left + MOON_TEXTURE_BOUNDS.right) / 2
+const MOON_TEXTURE_CENTER_Y = (MOON_TEXTURE_BOUNDS.top + MOON_TEXTURE_BOUNDS.bottom) / 2
+const SHADOW_RADIUS = MOON_INNER_RADIUS * 0.9
 // Raise the tangency points into the visible part of the moon.
-const SHADOW_Y_OFFSET = (MOON_RADIUS - SHADOW_RADIUS) / 2
-const SHADOW_X_OFFSET = Math.sqrt((MOON_RADIUS - SHADOW_RADIUS) ** 2 - SHADOW_Y_OFFSET ** 2)
+const SHADOW_Y_OFFSET = (MOON_INNER_RADIUS - SHADOW_RADIUS) / 2
+const SHADOW_X_OFFSET = Math.sqrt((MOON_INNER_RADIUS - SHADOW_RADIUS) ** 2 - SHADOW_Y_OFFSET ** 2)
 const STAR_RADIUS = 1
 const STAR_SPEED = 8
 const STAR_TRAVEL_DISTANCE = WINDOW.x + 2 * STAR_RADIUS
 const STAR_LOOP_DISTANCE = STAR_TRAVEL_DISTANCE + STAR_SPEED * SUN_HIDDEN_MS / 1000
 const BUTTON_HEIGHT = 44
 const PLANET_RADIUS = 12
+const EARTH_EDGE_STROKE_WIDTH = 1
 
 export default class MainMenu extends Phaser.Scene {
     private starting = false
     private sun!: Phaser.GameObjects.Arc
-    private planet!: Phaser.GameObjects.Arc
+    private earth!: Phaser.GameObjects.Image
     private moonShadow!: Phaser.GameObjects.Arc
     private sunElapsed = 0
     private stars: { circle: Phaser.GameObjects.Arc, offset: number }[] = []
@@ -31,6 +46,11 @@ export default class MainMenu extends Phaser.Scene {
 
     constructor() {
         super("MainMenu")
+    }
+
+    preload() {
+        this.load.image("moon", `${import.meta.env.BASE_URL}assets/moon.png`)
+        this.load.image("earth", `${import.meta.env.BASE_URL}assets/earth.png`)
     }
 
     create() {
@@ -47,11 +67,22 @@ export default class MainMenu extends Phaser.Scene {
             ).setDepth(-2)
             this.stars.push({ circle, offset })
         }
-        this.add.circle(WINDOW_HALF.x, MOON_Y, MOON_RADIUS, 0x888888)
+        const moon = this.add.image(
+            WINDOW_HALF.x + (MOON_TEXTURE_SIZE / 2 - MOON_TEXTURE_CENTER_X) * MOON_TEXTURE_SCALE,
+            MOON_Y + (MOON_TEXTURE_SIZE / 2 - MOON_TEXTURE_CENTER_Y) * MOON_TEXTURE_SCALE,
+            "moon"
+        ).setScale(MOON_TEXTURE_SCALE)
+        this.add.circle(WINDOW_HALF.x, MOON_Y, MOON_EDGE_RADIUS, MyColors.black, 0)
+            .setStrokeStyle(MOON_EDGE_STROKE_WIDTH, MyColors.black)
         this.moonShadow = this.add.circle(
-            WINDOW_HALF.x + SHADOW_X_OFFSET, MOON_Y - SHADOW_Y_OFFSET, SHADOW_RADIUS, 0x222222
+            WINDOW_HALF.x + SHADOW_X_OFFSET, MOON_Y - SHADOW_Y_OFFSET, SHADOW_RADIUS, MyColors.black, 0.8
         )
-        this.planet = this.add.circle(WINDOW.x * 0.8, WINDOW_HALF.y + BUTTON_HEIGHT, PLANET_RADIUS, MyColors.blue)
+        const planetX = WINDOW.x * 0.8
+        const planetY = WINDOW_HALF.y + BUTTON_HEIGHT
+        this.earth = this.add.image(planetX, planetY, "earth")
+            .setDisplaySize(PLANET_RADIUS * 2, PLANET_RADIUS * 2)
+        this.add.circle(planetX, planetY, PLANET_RADIUS, MyColors.black, 0)
+            .setStrokeStyle(EARTH_EDGE_STROKE_WIDTH, MyColors.black)
         this.sunElapsed = 0
         this.sun = this.add.circle(-SUN_RADIUS, WINDOW_HALF.y, SUN_RADIUS, MyColors.white).setDepth(-1)
         addMenuTitle(this, "Code Luna")
@@ -109,13 +140,11 @@ export default class MainMenu extends Phaser.Scene {
         this.sun.x = visible
             ? -SUN_RADIUS + (WINDOW.x + 2 * SUN_RADIUS) * this.sunElapsed / SUN_TRAVEL_MS
             : WINDOW.x + SUN_RADIUS
-        const distance = Math.hypot(this.sun.x - this.planet.x, this.sun.y - this.planet.y)
+        const distance = Math.hypot(this.sun.x - this.earth.x, this.sun.y - this.earth.y)
         const darkness = visible ? Math.max(0, Math.min(1, (SUN_RADIUS + PLANET_RADIUS - distance) / (2 * PLANET_RADIUS))) : 0
         const brightness = 1 - darkness
-        const color = (Math.round(((MyColors.blue >> 16) & 0xff) * brightness) << 16) |
-            (Math.round(((MyColors.blue >> 8) & 0xff) * brightness) << 8) |
-            Math.round((MyColors.blue & 0xff) * brightness)
-        this.planet.setFillStyle(color)
+        const earthBrightness = Math.round(255 * brightness)
+        this.earth.setTint((earthBrightness << 16) | (earthBrightness << 8) | earthBrightness)
         if (visible) {
             this.moonShadow.x = WINDOW_HALF.x + SHADOW_X_OFFSET * (1 - 2 * this.sunElapsed / SUN_TRAVEL_MS)
             this.moonShadow.y = MOON_Y - SHADOW_Y_OFFSET
@@ -128,7 +157,7 @@ export default class MainMenu extends Phaser.Scene {
             const remaining = Math.abs(offset)
             this.moonShadow.x = WINDOW_HALF.x + SHADOW_X_OFFSET * offset
             this.moonShadow.y = MOON_Y - SHADOW_Y_OFFSET * remaining
-            this.moonShadow.setRadius(MOON_RADIUS - (MOON_RADIUS - SHADOW_RADIUS) * remaining)
+            this.moonShadow.setRadius(MOON_INNER_RADIUS - (MOON_INNER_RADIUS - SHADOW_RADIUS) * remaining)
         }
     }
 

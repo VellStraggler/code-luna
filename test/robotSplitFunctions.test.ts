@@ -23,6 +23,7 @@ function createScene() {
         player: { x: 0, y: 0, setPosition: vi.fn(), body: { reset: vi.fn() } },
         cancelAction: vi.fn(),
         mainStats: new MainStats(),
+        mineSites: [],
         time: { now: 100 }
     }
     scene.robots = {

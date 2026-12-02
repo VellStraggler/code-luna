@@ -68,8 +68,11 @@ export default class FactoryGUI {
         blocks.forEach(definition => {
             const button = this.iconButton(definition, () => {
                 if (!this.factory) return
-                this.factory.selectedBlock = definition
-                if (this.factory.selectedParts.size > definition.partLimit) this.factory.selectedParts.clear()
+                const selectedBlock = this.factory.selectedBlock === definition ? null : definition
+                this.factory.selectedBlock = selectedBlock
+                if (!selectedBlock || this.factory.selectedParts.size > selectedBlock.partLimit) {
+                    this.factory.selectedParts.clear()
+                }
                 this.statusMessage = ""
                 this.update()
             })
@@ -91,7 +94,10 @@ export default class FactoryGUI {
             const button = this.iconButton(definition, () => {
                 if (!this.factory) return
                 if (this.factory.selectedParts.has(definition)) this.factory.selectedParts.delete(definition)
-                else if (this.factory.selectedParts.size < this.factory.selectedBlock.partLimit) {
+                else if (this.factory.selectedBlock?.partLimit === 1) {
+                    this.factory.selectedParts.clear()
+                    this.factory.selectedParts.add(definition)
+                } else if (this.factory.selectedParts.size < (this.factory.selectedBlock?.partLimit ?? 0)) {
                     this.factory.selectedParts.add(definition)
                 }
                 this.statusMessage = ""
@@ -235,7 +241,8 @@ export default class FactoryGUI {
         for (const [definition, button] of this.partButtons) {
             const selected = factory.selectedParts.has(definition)
             button.classList.toggle("selected", selected)
-            button.disabled = !selected && factory.selectedParts.size >= factory.selectedBlock.partLimit
+            const partLimit = factory.selectedBlock?.partLimit ?? 0
+            button.disabled = !selected && partLimit !== 1 && factory.selectedParts.size >= partLimit
         }
         for (const [direction, button] of this.directionButtons) {
             const blocked = factory.isOutputBlocked(direction)
@@ -251,15 +258,19 @@ export default class FactoryGUI {
         for (const [fromUser, button] of this.resourceButtons) {
             button.classList.toggle("selected", factory.fromUser === fromUser)
         }
-        this.blockLabel.textContent =
-            `${GameConstants.text.factoryBlockType}: ${this.displayName(factory.selectedBlock)}, ` +
-            `${GameConstants.text.factoryStorage}: ${factory.selectedBlock.storage}`
+        this.blockLabel.textContent = factory.selectedBlock
+            ? `${GameConstants.text.factoryBlockType}: ${this.displayName(factory.selectedBlock)}, ` +
+                `${GameConstants.text.factoryStorage}: ${factory.selectedBlock.storage}`
+            : `${GameConstants.text.factoryBlockType}: ${GameConstants.text.factoryNoBlock}, ` +
+                `${GameConstants.text.factoryStorage}: 0`
         const parts = [...factory.selectedParts].map(part => this.displayName(part)).join(", ")
         this.partLabel.textContent =
-            `${GameConstants.text.factoryParts} (${factory.selectedParts.size}/${factory.selectedBlock.partLimit}):${parts ? ` ${parts}` : ""}`
+            `${GameConstants.text.factoryParts} (${factory.selectedParts.size}/${factory.selectedBlock?.partLimit ?? 0}):${parts ? ` ${parts}` : ""}`
         const cost = factory.getPrintCost()
-        this.status.textContent = this.statusMessage ||
+        this.status.textContent = this.statusMessage || (!factory.selectedBlock
+            ? GameConstants.text.factoryNoBlockSelected
+            :
             `${GameConstants.text.factoryCost} ${cost.gas.toFixed(GameConstants.toolbar.statPrecision)} ${GameConstants.text.gasUnit} / ` +
-            `${cost.stone.toFixed(GameConstants.toolbar.statPrecision)} ${GameConstants.text.stoneUnit}`
+            `${cost.stone.toFixed(GameConstants.toolbar.statPrecision)} ${GameConstants.text.stoneUnit}`)
     }
 }

@@ -12,7 +12,7 @@ import PythonFunctions, { isProgramSnapshot, type ProgramSnapshot } from "./Pyth
 type Point = { x: number, y: number }
 type BlockReference = { robot: number, block: number }
 type SavedPart = { type: string, position: Point, rotation: number }
-type SavedFactory = { block: string, parts: string[], direction: Dirs, fromUser: boolean }
+type SavedFactory = { block: string | null, parts: string[], direction: Dirs, fromUser: boolean }
 type SavedBlock = {
     type: string, position: Point, hp: number, cosmorite: number, lunestone: number,
     age: number, printedBy: BlockReference | null, parts: SavedPart[], factory: SavedFactory | null
@@ -71,7 +71,8 @@ function validSave(value: any): value is Save {
             block.parts.every((part: any) =>
                 part && partType(part.type) && point(part.position) && finite(part.rotation)) &&
             (block.factory === null || (block.type === BlockDefinition.factory.assetKey &&
-                block.factory && blockType(block.factory.block) && Array.isArray(block.factory.parts) &&
+                block.factory && (block.factory.block === null || blockType(block.factory.block)) &&
+                Array.isArray(block.factory.parts) &&
                 block.factory.parts.every(partType) && Object.values(Dirs).includes(block.factory.direction) &&
                 typeof block.factory.fromUser === "boolean"))
         )
@@ -144,7 +145,9 @@ export default class RobotCache {
                     block.hp = data.hp
                     block.createdAt = this.scene.time.now - data.age
                     if (block instanceof FactoryBlock && data.factory) {
-                        block.selectedBlock = BlockDefinition.fromAssetKey(data.factory.block)
+                        block.selectedBlock = data.factory.block
+                            ? BlockDefinition.fromAssetKey(data.factory.block)
+                            : null
                         block.selectedParts = new Set(data.factory.parts.map(name => PartDefinition.fromAssetKey(name)))
                         block.outputDirection = data.factory.direction
                         block.fromUser = data.factory.fromUser
@@ -234,7 +237,7 @@ export default class RobotCache {
                             rotation: part.image.rotation
                         })),
                         factory: block instanceof FactoryBlock ? {
-                            block: block.selectedBlock.assetKey,
+                            block: block.selectedBlock?.assetKey ?? null,
                             parts: [...block.selectedParts].map(part => part.assetKey),
                             direction: block.outputDirection,
                             fromUser: block.fromUser

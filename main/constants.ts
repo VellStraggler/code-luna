@@ -310,6 +310,8 @@ export default class GameConstants {
         openMonitorPrompt: "open\n\n\nmonitor",
         openFactoryPrompt: "open\n\n\nfactory",
         factoryBlockType: "Block type",
+        factoryNoBlock: "None",
+        factoryNoBlockSelected: "Select a block first.",
         factoryStorage: "Storage",
         factoryParts: "Parts",
         factoryReset: "Reset",

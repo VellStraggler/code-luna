@@ -19,7 +19,7 @@ export const PrintStrings = {
 
 export default class FactoryBlock extends ModularBlock {
     guiState = GuiState.closed
-    selectedBlock = BlockDefinition.aluminum
+    selectedBlock: BlockDefinition | null = BlockDefinition.aluminum
     selectedParts = new Set<PartDefinition>()
     outputDirection = Dirs.down
     fromUser = true
@@ -61,6 +61,7 @@ export default class FactoryBlock extends ModularBlock {
     }
 
     getPrintCost() {
+        if (!this.selectedBlock) return { gas: 0, stone: 0 }
         let gas = this.selectedBlock.gasCost
         let stone = this.selectedBlock.stoneCost
         for (const part of this.selectedParts) {
@@ -105,6 +106,7 @@ export default class FactoryBlock extends ModularBlock {
     print(): string {
         const fail = (message: string) => { this.scene.cancelAction(); return message }
         if (!this.image.active || !this.robot.blocks.includes(this)) return fail(PrintStrings.unavailable)
+        if (!this.selectedBlock) return fail(GameConstants.text.factoryNoBlockSelected)
         if (this.selectedParts.size > this.selectedBlock.partLimit) {
             return fail(PrintStrings.tooManyParts(this.selectedBlock.partLimit))
         }
