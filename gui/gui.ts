@@ -16,7 +16,7 @@ import UIStatLine from "../ui-components/StatMessage"
 import { getAcceleratedHoldBatch, isStorageCapacityReached } from "../main/gameRules"
 import GameSpeedSlider from "../main/GameSpeedSlider"
 
-type RobotResource = "storedLunestone" | "storedCosmorite"
+type RobotResource = "storedStone" | "storedGas"
 type NotifierTarget = CpuPart | FactoryBlock
 
 export default class GUI {
@@ -73,6 +73,7 @@ export default class GUI {
     private factoryGUI: FactoryGUI
     private factoryOfGUI: FactoryBlock | null = null
     private baseMonitorDismissed = false
+    public isSuppressed = false
     private messageOpenFactoryGUI!: Phaser.GameObjects.Text
     private factoryOutline!: Phaser.GameObjects.Rectangle
     private saveWarning: Phaser.GameObjects.Text | null = null
@@ -147,7 +148,8 @@ export default class GUI {
     }
 
     private onEscape(event: KeyboardEvent) {
-        if (event.key !== "Escape" || event.repeat || event.isComposing || this.scene.paused) return
+        if (event.key !== "Escape" || event.repeat || event.isComposing ||
+            this.scene.paused || this.scene.isIntro) return
         event.preventDefault()
         event.stopPropagation()
         if (this.handbook.isVisible && (this.handbookInFront || !this.monitorOpen)) {
@@ -162,7 +164,7 @@ export default class GUI {
     private initHud() {
         this.hud = new UIColumn(this.scene, TEXT_SPACING, TEXT_SPACING, true)
             .addIconStatLine(
-                'icon-lunestone', 'x ', () => this.mainStats.getLunestone(),
+                'icon-lunestone', 'x ', () => this.mainStats.getStone(),
                 0, GameConstants.ui.hudStatFontSize, undefined, undefined, GameConstants.ui.hudStatIconScale
             )
             .addIconStatLine(
@@ -423,12 +425,17 @@ export default class GUI {
     }
 
     public updateBaseMonitor() {
+        if (this.isSuppressed) {
+            this.toggleBaseGUI(false)
+            return
+        }
         const overlapping = this.scene.physics.overlap(this.scene.player, this.scene.playerBase)
         this.toggleBaseGUI(overlapping)
         this.scene.player.setVisible(!this.baseGUI.isVisible)
     }
 
     update() {
+        if (this.isSuppressed) return
         if (this.baseMonitorDismissed && !this.scene.physics.overlap(this.scene.player, this.scene.playerBase)) {
             this.baseMonitorDismissed = false
         }
@@ -452,7 +459,7 @@ export default class GUI {
         const capacity = this.robotStatsGUI.list[this.robotStatsGUI.list.length - 1]
         const robot = this.robotOfCPU
         const full = !!robot && isStorageCapacityReached(
-            robot.storedLunestone + robot.storedCosmorite,
+            robot.storedStone + robot.storedGas,
             robot.storageSpace
         )
         if (capacity instanceof UIStatLine) {
@@ -694,8 +701,8 @@ export default class GUI {
         this.robotGUI = new UIColumn(this.scene, GUI_MARGIN, GUI_MARGIN, false)
         this.robotStatsGUI = new UIColumn(this.scene, GUI_MARGIN, GUI_MARGIN, false)
             .addTextLine(GameConstants.text.storageLabel)
-        this.addRobotResourceRow("storedLunestone", "icon-lunestone")
-        this.addRobotResourceRow("storedCosmorite", "icon-refined-cosmorite")
+        this.addRobotResourceRow("storedStone", "icon-lunestone")
+        this.addRobotResourceRow("storedGas", "icon-refined-cosmorite")
         this.robotStatsGUI
             .addIconStatLine('part-battery', GameConstants.text.resourcePrefix, () => this.robotOfCPU?.getCalculatedEnergyUse())
             .addTextLine(GameConstants.text.blocksLabel)
@@ -705,7 +712,7 @@ export default class GUI {
             .addTextLine(GameConstants.text.capacityLabel)
             .addStatLine(" ", () => {
                 const robot = this.robotOfCPU
-                const stored = robot ? robot.storedLunestone + robot.storedCosmorite : 0
+                const stored = robot ? robot.storedStone + robot.storedGas : 0
                 return `${stored.toFixed(GameConstants.toolbar.statPrecision)}/${(robot?.storageSpace ?? 0).toFixed(GameConstants.toolbar.statPrecision)}`
             })
             .setFontSize(12, GUI_SECONDARY_SIZE.x - GUI_MARGIN * 2)
@@ -757,8 +764,8 @@ export default class GUI {
         this.robotStatsContent = document.createElement("div")
         this.robotStatsContent.className = "monitor-stats"
         this.appendHTMLStat(this.robotStatsContent, GameConstants.text.storageLabel)
-        this.appendHTMLResourceRow("storedLunestone", "icon-lunestone")
-        this.appendHTMLResourceRow("storedCosmorite", "icon-refined-cosmorite")
+        this.appendHTMLResourceRow("storedStone", "icon-lunestone")
+        this.appendHTMLResourceRow("storedGas", "icon-refined-cosmorite")
         this.addHTMLStatValue("energy", GameConstants.text.resourcePrefix)
         this.appendHTMLStat(this.robotStatsContent, GameConstants.text.blocksLabel)
         this.addHTMLStatValue("blocks", "")
@@ -833,12 +840,12 @@ export default class GUI {
             const element = this.robotStatValues.get(key)
             if (element) element.textContent = value
         }
-        setValue("storedLunestone", (robot?.storedLunestone ?? 0).toFixed(GameConstants.toolbar.statPrecision))
-        setValue("storedCosmorite", (robot?.storedCosmorite ?? 0).toFixed(GameConstants.toolbar.statPrecision))
+        setValue("storedStone", (robot?.storedStone ?? 0).toFixed(GameConstants.toolbar.statPrecision))
+        setValue("storedGas", (robot?.storedGas ?? 0).toFixed(GameConstants.toolbar.statPrecision))
         setValue("energy", (robot?.getCalculatedEnergyUse() ?? 0).toFixed(GameConstants.toolbar.statPrecision))
         setValue("blocks", String(robot?.blocks.length ?? 0))
         setValue("range", (robot?.getMeterRange() ?? 0).toFixed(GameConstants.toolbar.statPrecision))
-        const stored = robot ? robot.storedLunestone + robot.storedCosmorite : 0
+        const stored = robot ? robot.storedStone + robot.storedGas : 0
         setValue("capacity", `${stored.toFixed(GameConstants.toolbar.statPrecision)}/${(robot?.storageSpace ?? 0).toFixed(GameConstants.toolbar.statPrecision)}`)
         const capacity = this.robotStatValues.get("capacity")
         if (capacity) {
@@ -925,9 +932,9 @@ export default class GUI {
         direction: 1 | -1,
         requestedAmount = RESOURCE_TRANSFER_AMOUNT
     ) {
-        const gas = resource === "storedCosmorite"
+        const gas = resource === "storedGas"
         const available = direction === 1
-            ? gas ? this.mainStats.getGas() : this.mainStats.getLunestone()
+            ? gas ? this.mainStats.getGas() : this.mainStats.getStone()
             : robot[resource]
         const transferAmount = Math.min(
             requestedAmount,
@@ -938,7 +945,7 @@ export default class GUI {
         const amount = transferAmount * direction
         robot[resource] += amount
         if (gas) this.mainStats.incGas(-amount)
-        else this.mainStats.incLunestone(-amount)
+        else this.mainStats.incStone(-amount)
     }
 
     private initCommandGUI() {

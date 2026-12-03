@@ -73,4 +73,23 @@ describe("robot chat commands", () => {
         expect(read.error).toBeUndefined()
         expect(read.chat.getText).toHaveBeenCalledOnce()
     })
+
+    it("exposes gas and stone queries and keeps aliases for saved programs", () => {
+        const chat = { print: vi.fn() }
+        const robot = { storedGas: 7, storedStone: 4, hasDish: () => true }
+        const program = new PythonFunctions(
+            { chat } as unknown as MainScene,
+            robot as unknown as ModularRobot
+        )
+        const error = vi.fn()
+        program.run([{
+            name: "main",
+            body: "print(getGas())\nprint(getStone())\nprint(getCosmorite())\nprint(getLunestone())"
+        }], "main", error)
+
+        program.update(16)
+
+        expect(chat.print.mock.calls).toEqual([["7"], ["4"], ["7"], ["4"]])
+        expect(error).not.toHaveBeenCalled()
+    })
 })

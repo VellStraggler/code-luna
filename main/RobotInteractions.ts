@@ -52,8 +52,8 @@ export function summonFactoryBlock(scene: MainScene, source: HPImage, pointer: P
         scene.cancelAction()
         return
     }
-    if (scene.mainStats.getLunestone() >= 1) {
-        scene.mainStats.incLunestone(-1)
+    if (scene.mainStats.getStone() >= 1) {
+        scene.mainStats.incStone(-1)
         const x = Math.round(pointer.worldX / BLOCK_RES) * BLOCK_RES
         const y = Math.round(pointer.worldY / BLOCK_RES) * BLOCK_RES
         scene.robots.push(ModularRobot.create(scene, x, y, BlockDefinition.factory)

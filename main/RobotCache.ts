@@ -7,18 +7,21 @@ import { PartDefinition } from "../bots/parts-and-blocks/PartDefinition"
 import GameConstants, { BLOCK_RES, Dirs } from "./constants"
 import { isRectangleInsideCircle } from "./WorldBoundary"
 import { xy } from "./XY"
-import type { MainStatsSnapshot } from "../player/MainStats"
 import PythonFunctions, { isProgramSnapshot, type ProgramSnapshot } from "./PythonFunctions"
 
 type Point = { x: number, y: number }
+// Keep these saved field names so existing local saves remain readable.
+type SavedMainStats = { lunestone: number, cosmoriteGas: number, gasToShip: number }
 type BlockReference = { robot: number, block: number }
 type SavedPart = { type: string, position: Point, rotation: number }
 type SavedFactory = { block: string | null, parts: string[], direction: Dirs, fromUser: boolean }
 type SavedBlock = {
+    // Resource field names are part of the existing local-save format.
     type: string, position: Point, hp: number, cosmorite: number, lunestone: number,
     age: number, printedBy: BlockReference | null, parts: SavedPart[], factory: SavedFactory | null
 }
 type SavedRobot = {
+    id?: number
     position: Point, direction: number, hasMoved: boolean, proxy: number,
     blocks: SavedBlock[], functions: { name: string, body: string, expanded: boolean }[] | null
     goal?: Point | null
@@ -29,7 +32,7 @@ type Save = {
     robots: SavedRobot[]
     mineralSites?: Point[]
     player?: { position: Point }
-    mainStats?: MainStatsSnapshot
+    mainStats?: SavedMainStats
 }
 
 const finite = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value)
@@ -41,6 +44,10 @@ const partType = (name: unknown) => typeof name === "string" &&
 
 function validSave(value: any): value is Save {
     if (!value || value.version !== GameConstants.persistence.version || !Array.isArray(value.robots)) return false
+    const ids = value.robots.flatMap((robot: any) => robot?.id === undefined ? [] : [robot.id])
+    if (ids.some((id: number) =>
+        !Number.isSafeInteger(id) || id < 0 || id === Number.MAX_SAFE_INTEGER) ||
+        new Set(ids).size !== ids.length) return false
     if (value.mineralSites !== undefined &&
         (!Array.isArray(value.mineralSites) || !value.mineralSites.every(point))) return false
     const hasPlayer = Object.hasOwn(value, "player")
@@ -125,7 +132,9 @@ export default class RobotCache {
         try {
             for (const saved of save.robots) {
                 const first = saved.blocks[0]
-                const robot = ModularRobot.create(this.scene, saved.position.x, saved.position.y, BlockDefinition.fromAssetKey(first.type))
+                const robot = ModularRobot.create(
+                    this.scene, saved.position.x, saved.position.y, BlockDefinition.fromAssetKey(first.type), saved.id
+                )
                 restored.push(robot)
                 robot.movingDirectionRadians = saved.direction
                 robot.hasMoved = saved.hasMoved
@@ -145,8 +154,8 @@ export default class RobotCache {
                         added.localPos = xy(part.position.x, part.position.y)
                         added.image.setRotation(part.rotation)
                     }
-                    block.storedCosmorite = data.cosmorite
-                    block.storedLunestone = data.lunestone
+                    block.storedGas = data.cosmorite
+                    block.storedStone = data.lunestone
                     block.hp = data.hp
                     block.createdAt = this.scene.time.now - data.age
                     if (block instanceof FactoryBlock && data.factory) {
@@ -192,7 +201,11 @@ export default class RobotCache {
                 const { x, y } = save.player.position
                 this.scene.player.setPosition(x, y)
                 this.scene.player.body?.reset(x, y)
-                this.scene.mainStats.restore(save.mainStats)
+                this.scene.mainStats.restore({
+                    stone: save.mainStats.lunestone,
+                    gas: save.mainStats.cosmoriteGas,
+                    gasToShip: save.mainStats.gasToShip
+                })
             }
             for (const [index, position] of (save.mineralSites ?? []).entries()) {
                 const site = this.scene.mineSites[index]
@@ -225,15 +238,21 @@ export default class RobotCache {
         if (!this.enabled) return
         try {
             const robots = this.scene.robots.robots
+            const stats = this.scene.mainStats.snapshot()
             const references = new Map<ModularBlock, BlockReference>()
             robots.forEach((robot, robotIndex) => robot.blocks.forEach((block, blockIndex) =>
                 references.set(block, { robot: robotIndex, block: blockIndex })))
             const save: Save = {
                 version: GameConstants.persistence.version,
                 player: { position: { x: this.scene.player.x, y: this.scene.player.y } },
-                mainStats: this.scene.mainStats.snapshot(),
+                mainStats: {
+                    lunestone: stats.stone,
+                    cosmoriteGas: stats.gas,
+                    gasToShip: this.scene.mainStats.gasToShip
+                },
                 mineralSites: this.scene.mineSites.map(site => ({ x: site.x, y: site.y })),
                 robots: robots.map(robot => ({
+                    id: robot.id,
                     position: { x: robot.position.x, y: robot.position.y },
                     direction: robot.movingDirectionRadians,
                     hasMoved: robot.hasMoved,
@@ -245,8 +264,8 @@ export default class RobotCache {
                         type: block.blockType.assetKey,
                         position: { x: block.localPos.x, y: block.localPos.y },
                         hp: block.hp,
-                        cosmorite: block.storedCosmorite,
-                        lunestone: block.storedLunestone,
+                        cosmorite: block.storedGas,
+                        lunestone: block.storedStone,
                         age: Math.max(0, this.scene.time.now - block.createdAt),
                         printedBy: block.printedBy ? references.get(block.printedBy) ?? null : null,
                         parts: block.modularParts.map(part => ({

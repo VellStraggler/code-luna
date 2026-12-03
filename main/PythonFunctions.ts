@@ -61,7 +61,8 @@ export function isProgramSnapshot(value: any): value is ProgramSnapshot {
 
 const COMMAND_ARITY: Record<string, [number, number]> = {
     canMove: [0, 0], canMine: [0, 0], hasCpu: [0, 0], hasDrill: [0, 0],
-    getId: [0, 0], getLunestone: [0, 0], getCosmorite: [0, 0], getFreeStorage: [0, 0], getMeterRange: [0, 0],
+    getId: [0, 0], getStone: [0, 0], getGas: [0, 0], getLunestone: [0, 0], getCosmorite: [0, 0],
+    getFreeStorage: [0, 0], getMeterRange: [0, 0],
     print: [1, 1], getChatText: [0, 1],
     move: [2, 2], aim: [2, 2], selectBlock: [1, 1], place: [2, 3],
     weld: [0, 0], shoot: [2, 2], goToMine: [0, 0], goHome: [0, 0]
@@ -254,8 +255,11 @@ export default class PythonFunctions {
             hasCpu: () => robot.hasCpu(),
             hasDrill: () => robot.hasDrill(),
             getId: () => robot.id,
-            getLunestone: () => robot.storedLunestone,
-            getCosmorite: () => robot.storedCosmorite,
+            getStone: () => robot.storedStone,
+            getGas: () => robot.storedGas,
+            // Saved robot programs may still call the original resource names.
+            getLunestone: () => robot.storedStone,
+            getCosmorite: () => robot.storedGas,
             getFreeStorage: () => robot.getFreeStorage(),
             getMeterRange: () => robot.getMeterRange(),
             print: value => { requireDishForChat(); scene.chat.print(String(value)); return null },

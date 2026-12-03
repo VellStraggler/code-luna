@@ -8,20 +8,20 @@ describe("main stats", () => {
 
         stats.drainGas(100)
         stats.incGas(-100)
-        stats.incLunestone(-100)
+        stats.incStone(-100)
 
         expect(stats.getGas()).toBe(Infinity)
-        expect(stats.getLunestone()).toBe(Infinity)
+        expect(stats.getStone()).toBe(Infinity)
         expect(onFailure).not.toHaveBeenCalled()
-        expect(stats.snapshot()).toEqual({ lunestone: 10, cosmoriteGas: 10, gasToShip: 0 })
+        expect(stats.snapshot()).toEqual({ stone: 10, gas: 10, gasToShip: 0 })
     })
 
     it("keeps normal resource accounting finite", () => {
         const stats = new MainStats(10, 10)
         stats.incGas(-3)
-        stats.incLunestone(-4)
+        stats.incStone(-4)
 
         expect(stats.getGas()).toBe(7)
-        expect(stats.getLunestone()).toBe(6)
+        expect(stats.getStone()).toBe(6)
     })
 })

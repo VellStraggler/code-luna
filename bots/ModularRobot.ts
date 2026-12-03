@@ -68,21 +68,21 @@ export default class ModularRobot implements IGameFighter{
     private wheelCount = 0;
     
     storageSpace = 0;
-    get storedCosmorite() {
-        return this.blocks.reduce((total, block) => total + block.storedCosmorite, 0)
+    get storedGas() {
+        return this.blocks.reduce((total, block) => total + block.storedGas, 0)
     }
-    set storedCosmorite(amount: number) {
-        this.setStoredResource("storedCosmorite", amount)
+    set storedGas(amount: number) {
+        this.setStoredResource("storedGas", amount)
     }
-    get storedLunestone() {
-        return this.blocks.reduce((total, block) => total + block.storedLunestone, 0)
+    get storedStone() {
+        return this.blocks.reduce((total, block) => total + block.storedStone, 0)
     }
-    set storedLunestone(amount: number) {
-        this.setStoredResource("storedLunestone", amount)
+    set storedStone(amount: number) {
+        this.setStoredResource("storedStone", amount)
     }
     getFreeStorage() {
         return this.blocks.reduce((total, block) => total + Math.max(
-            0, block.blockType.storage - block.storedCosmorite - block.storedLunestone
+            0, block.blockType.storage - block.storedGas - block.storedStone
         ), 0)
     }
     cores = 0;
@@ -90,14 +90,20 @@ export default class ModularRobot implements IGameFighter{
     canSend = false; canReceive = false;
 
     /* use create(...) or createFromBlock(...) instead **/
-    private constructor(scene: MainScene, position: XY) {
+    private constructor(scene: MainScene, position: XY, id?: number) {
         this.scene = scene
-        this.id = generateId();
+        this.id = generateId(id)
         this.position = position
     }
 
-    static create(scene: MainScene, x: number, y: number, blocktype: BlockDefinition = BlockDefinition.sleek) {
-        let newRobot = new this(scene, xy(x,y))
+    static create(
+        scene: MainScene,
+        x: number,
+        y: number,
+        blocktype: BlockDefinition = BlockDefinition.sleek,
+        id?: number
+    ) {
+        let newRobot = new this(scene, xy(x,y), id)
         newRobot.addBlock(BlockBuilder.new(scene, xy(), blocktype, newRobot))
         newRobot.addEnemyCollider(scene.player)
         return newRobot
@@ -243,13 +249,13 @@ export default class ModularRobot implements IGameFighter{
         }
     }
 
-    private setStoredResource(resource: "storedCosmorite" | "storedLunestone", total: number) {
+    private setStoredResource(resource: "storedGas" | "storedStone", total: number) {
         const current = this.blocks.reduce((sum, block) => sum + block[resource], 0)
         if (total < 0 && current <= 0) this.scene.cancelAction()
         let change = Math.max(0, total) - current
         if (change > 0) {
             for (const block of this.blocks) {
-                const free = Math.max(0, block.blockType.storage - block.storedCosmorite - block.storedLunestone)
+                const free = Math.max(0, block.blockType.storage - block.storedGas - block.storedStone)
                 const stored = Math.min(change, free)
                 block[resource] += stored
                 change -= stored
@@ -287,7 +293,7 @@ export default class ModularRobot implements IGameFighter{
     }
 
     canShoot() {
-        return (this.guns.length > 0 && this.hasCpu() && this.storedCosmorite - LASER_ENERGY_USE >= 0)
+        return (this.guns.length > 0 && this.hasCpu() && this.storedGas - LASER_ENERGY_USE >= 0)
     }
 
     canMove() {
@@ -304,9 +310,9 @@ export default class ModularRobot implements IGameFighter{
     }
 
     useEnergy(energyAmount: number) {
-        this.storedCosmorite -= energyAmount
-        if (this.storedCosmorite < 0) {
-            this.storedCosmorite = 0
+        this.storedGas -= energyAmount
+        if (this.storedGas < 0) {
+            this.storedGas = 0
         }
     }
 
@@ -507,8 +513,8 @@ export default class ModularRobot implements IGameFighter{
             )) continue
             for (const welder of welders) {
                 if (!block.removePart(welder)) continue
-                this.storedCosmorite += welder.partType.gasCost
-                this.storedLunestone += welder.partType.stoneCost
+                this.storedGas += welder.partType.gasCost
+                this.storedStone += welder.partType.stoneCost
                 removed = true
             }
         }
@@ -617,7 +623,7 @@ export default class ModularRobot implements IGameFighter{
     }
 
     get isDriving() {
-        return this.goal !== null && this.storedCosmorite > 0 && this.maxSpeed > 0
+        return this.goal !== null && this.storedGas > 0 && this.maxSpeed > 0
     }
 
     moveToGoal() {
@@ -732,21 +738,21 @@ export default class ModularRobot implements IGameFighter{
     public mine(delta:number) {
         const contact = this.getTouchingDrill()
         if (contact && canContinueMining(
-            this.storedLunestone + this.storedCosmorite,
+            this.storedStone + this.storedGas,
             this.storageSpace,
             this.getFreeStorage(),
             this.isDrilling
         )) {
             const { drill, site } = contact
             const minedAmount = Math.min((MINING_RATE_MS * delta)/1000, this.getFreeStorage(),
-                Math.max(0, this.storageSpace - this.storedLunestone - this.storedCosmorite))
+                Math.max(0, this.storageSpace - this.storedStone - this.storedGas))
             if (minedAmount > 1e-9) {
                 this.miningBlocked = false
                 this.latestDrillPart?.deactivate()
                 this.latestDrillPart = drill
                 drill.activate()
-                this.storedCosmorite += minedAmount * GAS_MINE_RATE
-                this.storedLunestone += minedAmount * STONE_MINE_RATE
+                this.storedGas += minedAmount * GAS_MINE_RATE
+                this.storedStone += minedAmount * STONE_MINE_RATE
                 site.takeDamage(minedAmount)
                 this.isDrilling = true
             } else {
@@ -828,7 +834,7 @@ export default class ModularRobot implements IGameFighter{
     }
 
     public setGoal(goalPosition: XY) {
-        if (!this.canMove() || this.storedCosmorite <= 0) this.scene.cancelAction()
+        if (!this.canMove() || this.storedGas <= 0) this.scene.cancelAction()
         this.goal = goalPosition
         this.timeIdle = 0
         const proxy = this.proxyGlobalBlock
@@ -841,7 +847,7 @@ export default class ModularRobot implements IGameFighter{
     }
     
     private stepToPosition(targetPosition: XY) {
-        if (this.storedCosmorite != 0) {
+        if (this.storedGas != 0) {
 
             this.wheels.forEach((wheel) => wheel.activate())
 
@@ -861,10 +867,10 @@ export default class ModularRobot implements IGameFighter{
     }
 
     public getMeterRange() {
-        if (this.storedCosmorite <= 0 || this.maxSpeed <= 0) return 0
+        if (this.storedGas <= 0 || this.maxSpeed <= 0) return 0
         const drivingEnergyPerSecond = this.getCalculatedEnergyUse(true)
         const speedMetersPerSecond = this.maxSpeed / BLOCK_RES
-        return (this.storedCosmorite / drivingEnergyPerSecond) * speedMetersPerSecond
+        return (this.storedGas / drivingEnergyPerSecond) * speedMetersPerSecond
     }
 
     public aim(target: XY) {

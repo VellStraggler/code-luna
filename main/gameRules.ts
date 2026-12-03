@@ -69,15 +69,15 @@ export function proxyRelativePosition(
 export function calculateBlockDropResources(
     block: ResourceCosts,
     parts: ResourceCosts[],
-    stored: { cosmorite: number, lunestone: number } = { cosmorite: 0, lunestone: 0 }
+    stored: { gas: number, stone: number } = { gas: 0, stone: 0 }
 ) {
     const total = parts.reduce((resources, part) => ({
         gasCost: resources.gasCost + part.gasCost,
         stoneCost: resources.stoneCost + part.stoneCost
     }), { gasCost: block.gasCost, stoneCost: block.stoneCost })
     return {
-        cosmorite: (total.gasCost + stored.cosmorite) / 2,
-        lunestone: (total.stoneCost + stored.lunestone) / 2
+        gas: (total.gasCost + stored.gas) / 2,
+        stone: (total.stoneCost + stored.stone) / 2
     }
 }
 

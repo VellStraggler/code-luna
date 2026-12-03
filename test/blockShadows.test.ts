@@ -125,18 +125,18 @@ import { Physics } from "phaser"
 const PhaserImage = Physics.Arcade.Image
 
 describe("block shadows", () => {
-    it("separates cosmorite and lunestone drops while preserving their amounts", () => {
+    it("separates gas and stone drops while preserving their amounts", () => {
         const { scene } = createScene()
         scene.resourceDrops = []
         const block = new ModularBlock(scene, xy(), BlockDefinition.steel, { getPosition: () => xy(100, 200) } as any)
         block.dropResources()
-        const [cosmorite, lunestone] = scene.resourceDrops
-        expect(cosmorite.image.texture.key).toBe("icon-cosmorite")
-        expect(lunestone.image.texture.key).toBe("icon-lunestone")
-        expect([cosmorite.image.x, cosmorite.image.y]).toEqual([92, 200])
-        expect([lunestone.image.x, lunestone.image.y]).toEqual([108, 200])
-        expect(cosmorite.amount).toBeCloseTo(1.05)
-        expect(lunestone.amount).toBe(1)
+        const [gas, stone] = scene.resourceDrops
+        expect(gas.image.texture.key).toBe("icon-cosmorite")
+        expect(stone.image.texture.key).toBe("icon-lunestone")
+        expect([gas.image.x, gas.image.y]).toEqual([92, 200])
+        expect([stone.image.x, stone.image.y]).toEqual([108, 200])
+        expect(gas.amount).toBeCloseTo(1.05)
+        expect(stone.amount).toBe(1)
         block.dropResources()
         expect(scene.resourceDrops).toHaveLength(2)
     })
@@ -145,7 +145,7 @@ describe("block shadows", () => {
         const { scene } = createScene()
         scene.resourceDrops = []
         const block = new ModularBlock(scene, xy(), BlockDefinition.aluminum, { getPosition: () => xy(100, 200) } as any)
-        block.storedCosmorite = 0
+        block.storedGas = 0
         block.dropResources()
         expect(scene.resourceDrops).toHaveLength(1)
         expect(scene.resourceDrops[0].image.texture.key).toBe("icon-lunestone")

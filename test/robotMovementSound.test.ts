@@ -10,7 +10,7 @@ import PythonFunctions from "../main/PythonFunctions"
 function createRobot() {
     const robot: any = Object.create(ModularRobot.prototype)
     robot.goal = { x: 100, y: 0 }
-    robot.blocks = [{ storedCosmorite: 1 }]
+    robot.blocks = [{ storedGas: 1 }]
     robot.maxSpeed = 1
     robot.position = { x: 0, y: 0 }
     robot.getPosition = () => robot.position
@@ -47,12 +47,12 @@ describe("robot movement sound", () => {
         collection.updateMovementSound()
         expect(sound.stop).not.toHaveBeenCalled()
 
-        second.blocks[0].storedCosmorite = 0
+        second.blocks[0].storedGas = 0
         collection.updateMovementSound()
         collection.updateMovementSound()
         expect(sound.stop).toHaveBeenCalledTimes(1)
 
-        second.blocks[0].storedCosmorite = 1
+        second.blocks[0].storedGas = 1
         collection.updateMovementSound()
         expect(sound.play).toHaveBeenCalledTimes(2)
         collection.robots = []

@@ -1,74 +1,69 @@
-import MainScene from "../CodeLuna";
-
 export type MainStatsSnapshot = {
-    lunestone: number
-    cosmoriteGas: number
+    stone: number
+    gas: number
     gasToShip: number
 }
 
 export default class MainStats {
-    private lunestone: number;
-    private cosmoriteGas: number;
+    private stone: number
+    private gas: number
     public gasToShip = 0
 
-    private energyUsePerMs: number = 0;
+    private energyUsePerMs = 0
 
     constructor(
-        lunestone: number = 0,
-        cosmoriteGas: number = 0,
+        stone = 0,
+        gas = 0,
         private onFailure: () => void = () => {},
         private readonly unlimitedResources = false
     ) {
-        this.lunestone = lunestone;
-        this.cosmoriteGas = cosmoriteGas;
-
+        this.stone = stone
+        this.gas = gas
     }
 
     getEnergyUseMs() {
         return this.energyUsePerMs
     }
-    deltaDrainGas(delta:number) {
-        this.incGas(-delta*this.energyUsePerMs);
+
+    deltaDrainGas(delta: number) {
+        this.incGas(-delta * this.energyUsePerMs)
     }
+
     drainGas(amount: number) {
         this.incGas(-amount)
     }
 
     getGas() {
-        return this.unlimitedResources ? Infinity : this.cosmoriteGas;
+        return this.unlimitedResources ? Infinity : this.gas
     }
-    getLunestone() {
-        return this.unlimitedResources ? Infinity : this.lunestone;
-    }
-    getCosmorite() {
-        return this.getGas();
+
+    getStone() {
+        return this.unlimitedResources ? Infinity : this.stone
     }
 
     snapshot(): MainStatsSnapshot {
         return {
-            lunestone: this.lunestone,
-            cosmoriteGas: this.cosmoriteGas,
+            stone: this.stone,
+            gas: this.gas,
             gasToShip: this.gasToShip
         }
     }
 
     restore(snapshot: MainStatsSnapshot) {
-        this.lunestone = snapshot.lunestone
-        this.cosmoriteGas = snapshot.cosmoriteGas
+        this.stone = snapshot.stone
+        this.gas = snapshot.gas
         this.gasToShip = snapshot.gasToShip
     }
 
     incGas(amount: number) {
         if (this.unlimitedResources) return
-        if (amount < 0 && this.cosmoriteGas <= 0) this.onFailure()
-        this.cosmoriteGas = Math.max(amount + this.cosmoriteGas, 0);
+        if (amount < 0 && this.gas <= 0) this.onFailure()
+        this.gas = Math.max(amount + this.gas, 0)
     }
-    incLunestone(amount: number) {
+
+    incStone(amount: number) {
         if (this.unlimitedResources) return
-        if (amount < 0 && this.lunestone <= 0) this.onFailure()
-        this.lunestone = Math.max(amount + this.lunestone, 0);
-    }
-    incCosmorite(amount: number) {
-        this.incGas(amount)
+        if (amount < 0 && this.stone <= 0) this.onFailure()
+        this.stone = Math.max(amount + this.stone, 0)
     }
 }

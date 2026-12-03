@@ -63,6 +63,8 @@ export default class MainScene extends Phaser.Scene {
     typing = false
     paused = false
     isSandbox = false
+    isIntro = false
+    private introWalking = false
     gameSpeed: typeof SANDBOX_GAME_SPEEDS[number] = 1
 
     animateScene = false
@@ -99,6 +101,9 @@ export default class MainScene extends Phaser.Scene {
     
     create(data: { sandbox?: boolean } = {}) {
         this.isSandbox = data.sandbox === true
+        this.isIntro = false
+        this.introWalking = false
+        this.input.enabled = true
         this.gameSpeed = 1
         this.physics.world.timeScale = 1
         this.time.timeScale = 1
@@ -232,7 +237,56 @@ export default class MainScene extends Phaser.Scene {
         }
         this.events.on("resume", resumeGame)
         this.events.once("shutdown", () => this.events.off("resume", resumeGame))
-        if (!loadedSave && !this.isSandbox) this.GUI.selectToolbarItem(3)
+        if (!loadedSave && !this.isSandbox) this.startNewGameIntro()
+    }
+
+    private startNewGameIntro() {
+        this.isIntro = true
+        this.GUI.isSuppressed = true
+        this.GUI.setPaused(true)
+        this.player.setVisible(false)
+        this.controls.clearInput()
+        this.input.enabled = false
+        this.player.setVelocity(0, 0)
+        const movementControls = document.getElementById("movement-controls")
+        if (movementControls) movementControls.hidden = true
+
+        const camera = this.cameras.main
+        camera.setZoom(GameConstants.game.minCameraZoom)
+        camera.zoomTo(
+            GameConstants.game.initialCameraZoom,
+            GameConstants.game.introZoomDurationMs,
+            "Sine.easeInOut"
+        )
+        this.time.delayedCall(GameConstants.game.introZoomDurationMs, () => {
+            this.time.delayedCall(GameConstants.game.introBasePauseDurationMs, () => {
+                this.introWalking = true
+                this.player.setVisible(true)
+                this.walkSound.play()
+                this.time.delayedCall(GameConstants.game.introWalkOutDurationMs, () => {
+                    this.introWalking = false
+                    this.player.setVelocity(0, 0)
+                    this.walkSound.stop()
+                    this.time.delayedCall(
+                        GameConstants.game.introExitPauseDurationMs,
+                        () => this.finishNewGameIntro()
+                    )
+                })
+            })
+        })
+    }
+
+    private finishNewGameIntro() {
+        this.player.setVelocity(0, 0)
+        this.player.setVisible(true)
+        this.controls.clearInput()
+        this.isIntro = false
+        this.GUI.isSuppressed = false
+        this.GUI.setPaused(false)
+        this.GUI.selectToolbarItem(3)
+        this.input.enabled = true
+        const movementControls = document.getElementById("movement-controls")
+        if (movementControls) movementControls.hidden = false
     }
 
     pauseGame(menu: "PauseMenu" | "QuotaMenu" = "PauseMenu") {
@@ -510,7 +564,7 @@ export default class MainScene extends Phaser.Scene {
         const scaledDelta = delta * this.gameSpeed
         this.moonOverlay.setAlpha(moonOverlayAlpha(
             this.cameras.main.zoom,
-            GameConstants.game.minCameraZoom,
+            GameConstants.game.moonOverlayFullOpacityZoom,
             GameConstants.game.moonOverlayStartZoom
         ))
         this.gameElapsedMs += scaledDelta
@@ -519,10 +573,14 @@ export default class MainScene extends Phaser.Scene {
             this.prevFrameTime = this.gameElapsedMs
         }
         
-        const playerWalking = this.controls.updateMovement(GAME_SPEED)
+        const playerWalking = this.isIntro
+            ? this.updateIntroMovement()
+            : this.controls.updateMovement(GAME_SPEED)
         this.updateSpatialSound(this.walkSound, this.player.getPosition())
         this.player.updateDepth()
-        if (!this.isSandbox) damagePlayerOnGroundRocks(this, this.groundRocks, playerWalking, scaledDelta)
+        if (!this.isSandbox && !this.isIntro) {
+            damagePlayerOnGroundRocks(this, this.groundRocks, playerWalking, scaledDelta)
+        }
         if (DEBUG_MODE && this.controls.spaceJustDown()) {
             this.debug_shootAllLasers()
         }
@@ -536,6 +594,16 @@ export default class MainScene extends Phaser.Scene {
         this.updateRobots(time, scaledDelta)
         this.controls.updateGrabbedBlock()
         this.animateScene = false
+    }
+
+    private updateIntroMovement() {
+        if (!this.introWalking) {
+            this.player.setVelocity(0, 0)
+            return false
+        }
+        this.player.setAnimatedTexture("player/down", this.animateScene)
+        this.player.setVelocity(0, GAME_SPEED)
+        return true
     }
 
     private updateLasers(delta: number) {
@@ -553,8 +621,8 @@ export default class MainScene extends Phaser.Scene {
                 site.respawn()
             } else {
                 const minedAmount = (MINING_RATE_MS * delta)/1000
-                this.mainStats.incCosmorite(minedAmount * GAS_MINE_RATE)
-                this.mainStats.incLunestone(minedAmount * STONE_MINE_RATE)
+                this.mainStats.incGas(minedAmount * GAS_MINE_RATE)
+                this.mainStats.incStone(minedAmount * STONE_MINE_RATE)
                 site.takeDamage(minedAmount/10)
             }
             site.isOverlapped = false
@@ -564,8 +632,8 @@ export default class MainScene extends Phaser.Scene {
     private updateResourceDrops(delta: number) {
         this.resourceDrops.splice(0, this.resourceDrops.length, ...this.resourceDrops.filter(drop =>
             drop.update(delta, this.player, (texture, amount) => {
-                if (texture === "icon-cosmorite") this.mainStats.incCosmorite(amount)
-                else this.mainStats.incLunestone(amount)
+                if (texture === "icon-cosmorite") this.mainStats.incGas(amount)
+                else this.mainStats.incStone(amount)
             })
         ))
     }

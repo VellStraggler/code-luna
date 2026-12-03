@@ -6,6 +6,9 @@ vi.mock("../main/HPImage", () => ({ default: class {} }))
 import RobotCache from "../main/RobotCache"
 import GameConstants from "../main/constants"
 import MainStats from "../player/MainStats"
+import ModularRobot from "../bots/ModularRobot"
+import { BlockDefinition } from "../bots/parts-and-blocks/BlockDefinition"
+import { xy } from "../main/XY"
 
 afterEach(() => {
     vi.restoreAllMocks()
@@ -91,9 +94,9 @@ describe("local game cache", () => {
         cache.save()
         expect(RobotCache.summary()).toBeNull()
         for (const stats of [
-            { lunestone: 9, cosmoriteGas: 10, gasToShip: 0 },
-            { lunestone: 10, cosmoriteGas: 11, gasToShip: 0 },
-            { lunestone: 10, cosmoriteGas: 10, gasToShip: 1 }
+            { stone: 9, gas: 10, gasToShip: 0 },
+            { stone: 10, gas: 11, gasToShip: 0 },
+            { stone: 10, gas: 10, gasToShip: 1 }
         ]) {
             scene.mainStats.restore(stats)
             cache.save()
@@ -113,7 +116,7 @@ describe("local game cache", () => {
         createStorage()
         const scene = createScene()
         scene.player.setPosition(-123.5, 987.25)
-        scene.mainStats.incLunestone(2.5)
+        scene.mainStats.incStone(2.5)
         scene.mainStats.incGas(7.25)
         scene.mainStats.gasToShip = 100
         const warn = vi.fn()
@@ -124,11 +127,79 @@ describe("local game cache", () => {
         expect([restored.player.x, restored.player.y]).toEqual([-123.5, 987.25])
         expect(restored.player.body.reset).toHaveBeenCalledExactlyOnceWith(-123.5, 987.25)
         expect(restored.mainStats.snapshot()).toEqual({
-            lunestone: 12.5,
-            cosmoriteGas: 17.25,
+            stone: 12.5,
+            gas: 17.25,
             gasToShip: 100
         })
         expect(warn).not.toHaveBeenCalled()
+    })
+
+    it("saves robot IDs and passes them back when restoring robots", () => {
+        const storage = createStorage()
+        const scene = createScene()
+        const savedBlock = {
+            blockType: BlockDefinition.sleek,
+            localPos: xy(),
+            hp: 100,
+            storedGas: 0,
+            storedStone: 0,
+            createdAt: 0,
+            printedBy: null,
+            modularParts: [],
+            image: { rotation: 0 }
+        }
+        scene.robots.robots = [{
+            id: 12345,
+            position: xy(80, 120),
+            movingDirectionRadians: 0,
+            hasMoved: false,
+            proxyGlobalBlock: savedBlock,
+            goal: null,
+            program: null,
+            functions: null,
+            blocks: [savedBlock]
+        }]
+        const cache = new RobotCache(scene, vi.fn())
+        cache.save()
+        expect(JSON.parse(storage.getItem()!).robots[0].id).toBe(12345)
+
+        const restoredBlock = {
+            image: { setPosition: vi.fn(), body: { updateFromGameObject: vi.fn() } },
+            updateDamageTint: vi.fn(),
+            updateFreshness: vi.fn(),
+            update: vi.fn()
+        }
+        const restoredRobot = {
+            id: 12345,
+            position: xy(80, 120),
+            blocks: [restoredBlock],
+            reload: vi.fn(),
+            addEnemyCollider: vi.fn(),
+            destroy: vi.fn()
+        }
+        const createRobot = vi.spyOn(ModularRobot, "create").mockReturnValue(restoredRobot as any)
+        const restored = createScene()
+        restored.robots = {
+            robots: [],
+            push(robot: unknown) { this.robots.push(robot) }
+        }
+
+        expect(new RobotCache(restored, vi.fn()).load()).toBe(true)
+        expect(createRobot).toHaveBeenCalledExactlyOnceWith(
+            restored, 80, 120, BlockDefinition.sleek, 12345
+        )
+        expect(restored.robots.robots[0].id).toBe(12345)
+    })
+
+    it("rejects duplicate or invalid saved robot IDs", () => {
+        for (const robots of [
+            [{ id: 7 }, { id: 7 }],
+            [{ id: -1 }],
+            [{ id: Number.MAX_SAFE_INTEGER }]
+        ]) {
+            createStorage(JSON.stringify({ version: GameConstants.persistence.version, robots }))
+            expect(RobotCache.summary()).toBeNull()
+        }
     })
 
     it("saves and restores mineral-site positions", () => {
@@ -187,7 +258,7 @@ describe("local game cache", () => {
         expect(new RobotCache(scene, vi.fn()).load()).toBe(true)
         expect([scene.player.x, scene.player.y]).toEqual([400, 350])
         expect(scene.player.body.reset).not.toHaveBeenCalled()
-        expect(scene.mainStats.snapshot()).toEqual({ lunestone: 10, cosmoriteGas: 10, gasToShip: 0 })
+        expect(scene.mainStats.snapshot()).toEqual({ stone: 10, gas: 10, gasToShip: 0 })
     })
 
     it.each([
@@ -206,6 +277,6 @@ describe("local game cache", () => {
         expect(warn).toHaveBeenCalledOnce()
         expect(warning).toHaveBeenCalledOnce()
         expect([scene.player.x, scene.player.y]).toEqual([400, 350])
-        expect(scene.mainStats.snapshot()).toEqual({ lunestone: 10, cosmoriteGas: 10, gasToShip: 0 })
+        expect(scene.mainStats.snapshot()).toEqual({ stone: 10, gas: 10, gasToShip: 0 })
     })
 })

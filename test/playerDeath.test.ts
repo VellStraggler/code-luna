@@ -46,9 +46,9 @@ describe("player death", () => {
             isSandbox: false,
             mainStats: {
                 getGas: () => 10,
-                getLunestone: () => 6,
+                getStone: () => 6,
                 incGas: vi.fn(),
-                incLunestone: vi.fn()
+                incStone: vi.fn()
             },
             addResourceDrop: vi.fn(),
             playerBase: { x: 30, y: 40 },
@@ -66,7 +66,7 @@ describe("player death", () => {
             [100, 200, "icon-lunestone", 3]
         ])
         expect(scene.mainStats.incGas).toHaveBeenCalledWith(-5)
-        expect(scene.mainStats.incLunestone).toHaveBeenCalledWith(-3)
+        expect(scene.mainStats.incStone).toHaveBeenCalledWith(-3)
         expect([player.x, player.y]).toEqual([30, 40])
         expect(player.visible).toBe(true)
     })
@@ -74,7 +74,7 @@ describe("player death", () => {
     it("does not drop supplies when damage is nonfatal", () => {
         const scene: any = {
             isSandbox: false,
-            mainStats: { getGas: () => 10, getLunestone: () => 6 },
+            mainStats: { getGas: () => 10, getStone: () => 6 },
             addResourceDrop: vi.fn(),
             playSpatialSound: vi.fn(),
             textures: { exists: () => true },

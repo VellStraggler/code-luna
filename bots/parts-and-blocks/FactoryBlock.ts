@@ -113,8 +113,8 @@ export default class FactoryBlock extends ModularBlock {
         const placement = this.getPrintPlacement(this.outputDirection)
         if (!placement) return fail(PrintStrings.blocked)
         const cost = this.getPrintCost()
-        const gas = this.fromUser ? this.scene.mainStats.getGas() : this.robot.storedCosmorite
-        const stone = this.fromUser ? this.scene.mainStats.getLunestone() : this.robot.storedLunestone
+        const gas = this.fromUser ? this.scene.mainStats.getGas() : this.robot.storedGas
+        const stone = this.fromUser ? this.scene.mainStats.getStone() : this.robot.storedStone
         if (gas < cost.gas || stone < cost.stone) return fail(PrintStrings.unaffordable)
 
         if (placement.retreat) {
@@ -140,10 +140,10 @@ export default class FactoryBlock extends ModularBlock {
         block.update(false)
         if (this.fromUser) {
             this.scene.mainStats.incGas(-cost.gas)
-            this.scene.mainStats.incLunestone(-cost.stone)
+            this.scene.mainStats.incStone(-cost.stone)
         } else {
-            this.robot.storedCosmorite -= cost.gas
-            this.robot.storedLunestone -= cost.stone
+            this.robot.storedGas -= cost.gas
+            this.robot.storedStone -= cost.stone
         }
         this.scene.robots.push(printed)
         this.scene.robots.connectFreshBlocks()

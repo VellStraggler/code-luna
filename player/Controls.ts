@@ -128,9 +128,15 @@ export default class Controls {
              Number(this.downPressed()) !== Number(this.upPressed()))
     }
 
+    clearInput() {
+        this.mobileControls.clear()
+        this.scene.input.keyboard?.resetKeys()
+        this.wasMoving = false
+    }
+
     private isTyping() {
         const active = document.activeElement
-        return this.scene.paused || this.scene.typing || active instanceof HTMLInputElement ||
+        return this.scene.paused || this.scene.isIntro || this.scene.typing || active instanceof HTMLInputElement ||
             active instanceof HTMLTextAreaElement || (active instanceof HTMLElement && active.isContentEditable)
     }
 

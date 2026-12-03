@@ -36,6 +36,21 @@ describe("walking sound", () => {
         }
     })
 
+    it("blocks movement input during the game intro", () => {
+        const { controls, keys, sound } = createControls()
+        keys.up = true
+        controls.scene.isIntro = true
+        controls.isTyping = (Controls.prototype as any).isTyping
+        vi.stubGlobal("document", { activeElement: null })
+        try {
+            expect(controls.updateMovement(100)).toBe(false)
+            expect(controls.player.setVelocity).toHaveBeenLastCalledWith(0, 0)
+            expect(sound.stop).not.toHaveBeenCalled()
+        } finally {
+            vi.unstubAllGlobals()
+        }
+    })
+
     it("starts once while moving, stops on release, and restarts on movement", () => {
         const { controls, keys, sound } = createControls()
         expect(controls.updateMovement(100)).toBe(false)

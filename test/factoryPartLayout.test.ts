@@ -37,7 +37,7 @@ function printParts(parts: PartDefinition[], partLimit = 4, selectedBlock: any =
     factory.getPrintPlacement = () => ({ position: xy(), retreat: null })
     factory.scene = {
         cancelAction: vi.fn(),
-        mainStats: { getGas: () => 100, getLunestone: () => 100, incGas: vi.fn(), incLunestone: vi.fn() },
+        mainStats: { getGas: () => 100, getStone: () => 100, incGas: vi.fn(), incStone: vi.fn() },
         robots: { push: vi.fn(), connectFreshBlocks: vi.fn() },
         sound: { play: vi.fn() },
         playSpatialSound: vi.fn()

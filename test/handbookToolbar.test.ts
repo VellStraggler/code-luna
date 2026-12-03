@@ -63,6 +63,23 @@ function createToolbar() {
 }
 
 describe("handbook toolbar", () => {
+    it("keeps monitors closed without changing player visibility while suppressed", () => {
+        const gui: any = Object.create(GUI.prototype)
+        const player = { setVisible: vi.fn(), visible: false }
+        gui.isSuppressed = true
+        gui.scene = { player, physics: { overlap: vi.fn(() => true) } }
+        gui.baseGUI = { isVisible: false }
+        gui.toggleBaseGUI = vi.fn()
+
+        gui.updateBaseMonitor()
+        gui.update()
+
+        expect(gui.toggleBaseGUI).toHaveBeenCalledExactlyOnceWith(false)
+        expect(gui.scene.physics.overlap).not.toHaveBeenCalled()
+        expect(player.setVisible).not.toHaveBeenCalled()
+        expect(player.visible).toBe(false)
+    })
+
     it("keeps the base monitor visible between physics steps and respects dismissal", () => {
         const { gui, scene } = createToolbar()
         gui.baseGUI = {

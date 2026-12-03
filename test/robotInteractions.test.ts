@@ -25,7 +25,7 @@ function createScene(robots: any[] = []) {
         sound: { play: vi.fn() },
         playSpatialSound: vi.fn(),
         player: {},
-        mainStats: { getLunestone: vi.fn(() => 1), incLunestone: vi.fn() }
+        mainStats: { getStone: vi.fn(() => 1), incStone: vi.fn() }
     } as any
 }
 
@@ -107,12 +107,12 @@ describe("robot interactions", () => {
         vi.mocked(ModularRobot.create).mockReturnValue(factory as any)
         summonFactoryBlock(scene, source, { worldX: 19, worldY: 30 } as any)
         expect(ModularRobot.create).toHaveBeenCalledWith(scene, 16, 32, BlockDefinition.factory)
-        expect(scene.mainStats.incLunestone).toHaveBeenCalledWith(-1)
+        expect(scene.mainStats.incStone).toHaveBeenCalledWith(-1)
         expect(scene.robots.push).toHaveBeenCalledWith(factory)
         expect(scene.playSpatialSound).toHaveBeenCalledWith("place", { x: 16, y: 32 })
 
         summonFactoryBlock(scene, source, { worldX: 200, worldY: 0 } as any)
         expect(scene.cancelAction).toHaveBeenCalledOnce()
-        expect(scene.mainStats.incLunestone).toHaveBeenCalledTimes(1)
+        expect(scene.mainStats.incStone).toHaveBeenCalledTimes(1)
     })
 })

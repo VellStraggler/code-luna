@@ -24,8 +24,8 @@ export default class ModularBlock extends BaseGameItem {
 
     readonly blockType: BlockDefinition;
     // Starter gas is available even on blocks without storage.
-    storedCosmorite = STARTING_GAS_PER_ITEM
-    storedLunestone = 0
+    storedGas = STARTING_GAS_PER_ITEM
+    storedStone = 0
     hp = 0
     createdAt: number
     printedBy: ModularBlock | null = null
@@ -185,7 +185,7 @@ export default class ModularBlock extends BaseGameItem {
         }
         this.modularParts.push(part)
         this.visuals.addPart(part.image, part.assetKey === PART_DRILL_NAME)
-        this.storedCosmorite += STARTING_GAS_PER_ITEM
+        this.storedGas += STARTING_GAS_PER_ITEM
         this.scene.uiCamera.ignore(part.image)
         this.updateDamageTint()
         this.updateFreshness()
@@ -226,17 +226,17 @@ export default class ModularBlock extends BaseGameItem {
         const resources = calculateBlockDropResources(
             this.blockType,
             this.modularParts.map(part => part.partType),
-            { cosmorite: this.storedCosmorite, lunestone: this.storedLunestone }
+            { gas: this.storedGas, stone: this.storedStone }
         )
-        const offset = resources.cosmorite > 0 && resources.lunestone > 0 ? BLOCK_RES / 2 : 0
-        if (resources.cosmorite > 0) {
+        const offset = resources.gas > 0 && resources.stone > 0 ? BLOCK_RES / 2 : 0
+        if (resources.gas > 0) {
             this.scene.resourceDrops.push(new ResourceDrop(
-                this.scene, this.image.x - offset, this.image.y, "icon-cosmorite", resources.cosmorite
+                this.scene, this.image.x - offset, this.image.y, "icon-cosmorite", resources.gas
             ))
         }
-        if (resources.lunestone > 0) {
+        if (resources.stone > 0) {
             this.scene.resourceDrops.push(new ResourceDrop(
-                this.scene, this.image.x + offset, this.image.y, "icon-lunestone", resources.lunestone
+                this.scene, this.image.x + offset, this.image.y, "icon-lunestone", resources.stone
             ))
         }
     }
@@ -268,14 +268,14 @@ export default class ModularBlock extends BaseGameItem {
     }
 
     getEnergyStored() {
-        return this.storedCosmorite
+        return this.storedGas
     }
 
     // returns amount that didn't fit in storage
     storeEnergy(amount:number): number {
-        const free = Math.max(0, this.getEnergyLimit() - this.storedCosmorite - this.storedLunestone)
+        const free = Math.max(0, this.getEnergyLimit() - this.storedGas - this.storedStone)
         const stored = Math.min(Math.max(0, amount), free)
-        this.storedCosmorite += stored
+        this.storedGas += stored
         return amount - stored
     }
 

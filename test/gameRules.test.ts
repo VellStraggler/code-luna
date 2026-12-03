@@ -99,20 +99,20 @@ describe("robot game rules", () => {
         expect(calculateBlockDropResources(
             { gasCost: 3, stoneCost: 1 },
             [{ gasCost: 5, stoneCost: 3.6 }]
-        )).toEqual({ cosmorite: 4, lunestone: 2.3 })
+        )).toEqual({ gas: 4, stone: 2.3 })
     })
 
-    it("includes half of stored resources without adding cosmorite to a lunestone-only cost", () => {
+    it("includes half of stored resources without adding gas to a stone-only cost", () => {
         expect(calculateBlockDropResources(
             { gasCost: 0, stoneCost: 1 },
             [],
-            { cosmorite: 0, lunestone: 0 }
-        )).toEqual({ cosmorite: 0, lunestone: 0.5 })
+            { gas: 0, stone: 0 }
+        )).toEqual({ gas: 0, stone: 0.5 })
         expect(calculateBlockDropResources(
             { gasCost: 0, stoneCost: 1 },
             [],
-            { cosmorite: 0.1, lunestone: 0 }
-        )).toEqual({ cosmorite: 0.05, lunestone: 0.5 })
+            { gas: 0.1, stone: 0 }
+        )).toEqual({ gas: 0.05, stone: 0.5 })
     })
 
     it("stops starting mining when storage is within 0.05 of capacity", () => {

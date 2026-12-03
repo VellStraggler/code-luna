@@ -194,15 +194,15 @@ export default class ModularRobots {
                 if (this.offloadedThisStep.has(owner)) return
                 this.offloadedThisStep.add(owner)
                 const transferAmount = MINING_RATE_MS / 100
-                const lunestone = Math.min(transferAmount, owner.storedLunestone)
-                const cosmorite = Math.min(transferAmount, Math.max(0, owner.storedCosmorite - owner.baseEnergyNeed))
-                if (lunestone > 0) {
-                    this.scene.mainStats.incLunestone(lunestone)
-                    owner.storedLunestone -= lunestone
+                const stone = Math.min(transferAmount, owner.storedStone)
+                const gas = Math.min(transferAmount, Math.max(0, owner.storedGas - owner.baseEnergyNeed))
+                if (stone > 0) {
+                    this.scene.mainStats.incStone(stone)
+                    owner.storedStone -= stone
                 }
-                if (cosmorite > 0) {
-                    this.scene.mainStats.incCosmorite(cosmorite)
-                    owner.storedCosmorite -= cosmorite
+                if (gas > 0) {
+                    this.scene.mainStats.incGas(gas)
+                    owner.storedGas -= gas
                 }
             })
             block.image.once(Phaser.GameObjects.Events.DESTROY, () => {

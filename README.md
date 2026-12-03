@@ -9,7 +9,7 @@ Debug mode uses the original spawn positions and starter robot. Production build
 Typescript in Phaser, ported to desktop with Electron, backend server running in C# on AWS EC2
 
 ## Basic Description:
-StarCraft but using programmable, modular robots. Collect Lunestone and Cosmorite gas (Lunestone is revealed by the meteorite crash)
+StarCraft but using programmable, modular robots. Collect gas and stone from meteorite sites and ship gas back to Earth.
 
 ## Basic Architecture: 
 - Robot programs use a bounded, Python-like interpreter updated with the game loop.
@@ -41,8 +41,8 @@ It is a Python-like subset, not full Python. Indent blocks with spaces.
 Commands are `move(x, y)` (relative meters; one block is 32 pixels), `aim(x, y)`, `shoot(x, y)`
 (world coordinates), `selectBlock(name)`, `place(x, y, factoryIndex)` (factoryIndex
 defaults to 0), `weld()`, `goToMine()`, `goHome()`, and `wait(seconds)`. Queries
-include `canMove()`, `canMine()`, `hasCpu()`, `hasDrill()`, `getLunestone()`,
-`getCosmorite()`, `getFreeStorage()`, and `getMeterRange()` (estimated metres).
+include `canMove()`, `canMine()`, `hasCpu()`, `hasDrill()`, `getStone()`,
+`getGas()`, `getFreeStorage()`, and `getMeterRange()` (estimated metres).
 Movement sets a goal and does not wait for arrival; `wait` pauses the program.
 Running another function replaces the current program; the monitor's Stop button
 cancels it. Programs continue when the monitor closes. Robots and their function
@@ -106,8 +106,8 @@ runaway programs.
         - Higher level gives access to smaller, lighter frames
         - Also allows for more ModularParts to be attached to one block
 - Material
-    - Lunestone
-    - Cosmorite
+    - Stone
+    - Gas
     - Bulkstone (Has both)
 
 ## Asset Addition Protocol:

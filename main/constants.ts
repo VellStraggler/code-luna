@@ -12,7 +12,7 @@ export const BLOCK_WHEEL_NAME = 'block/wheel'
 export const FACTORY_BLOCK = "factory"
 export const WHEEL_CHASSIS_NAME = 'wheel-chassis'
 export const WELDER_PART = 'part-welder'
-export const COSMORITE_ORE = "material-cosmorite-ore"
+export const GAS_ORE = "material-cosmorite-ore"
 
 export const F0 = "-f0"
 export const F1 = "-f1"
@@ -238,7 +238,12 @@ export default class GameConstants {
         minCameraZoom: 0.1,
         maxCameraZoom: 3,
         moonOverlayStartZoom: 0.15,
+        moonOverlayFullOpacityZoom: 0.12,
         uiCameraZoom: 1,
+        introZoomDurationMs: 4000,
+        introBasePauseDurationMs: 2000,
+        introWalkOutDurationMs: 500,
+        introExitPauseDurationMs: 2000,
         initialPlayerX: 400,
         initialPlayerY: 350,
         initialOreX: 500,
@@ -391,7 +396,7 @@ export default class GameConstants {
     static readonly handbookPages = [
         {
             title: "WELCOME TO LUNA",
-            body: "Your goal is to gather Cosmorite gas and ship it back to Earth.\n\n" +
+            body: "Your goal is to gather gas and ship it back to Earth.\n\n" +
                 "Mine deposits yourself or build programmable robots. Return resources to the player base, " +
                 "then deploy gas until the quota is met.\n\n" +
                 "Sandbox mode gives you unlimited player resources, one mineral site, and adjustable game speed, with no quota or player damage.\n\n" +
@@ -408,16 +413,16 @@ export default class GameConstants {
         {
             title: "ROBOT API: ACTIONS",
             apiEntries: [
-                { signature: "move(x, y)", description: "Move to a position relative to the robot. One meter equals one block." },
                 { signature: "aim(x, y)", description: "Aim the robot's weapons toward world coordinates." },
-                { signature: "shoot(x, y)", description: "Fire at world coordinates. Requires a gun, a CPU, and stored Cosmorite." },
-                { signature: "goToMine()", description: "Set a course for the nearest mineral deposit." },
                 { signature: "goHome()", description: "Set a course for the player base." },
-                { signature: "selectBlock(name)", description: "Choose the block type for the robot's factory to build." },
+                { signature: "goToMine()", description: "Set a course for the nearest mineral deposit." },
+                { signature: "move(x, y)", description: "Move to a position relative to the robot. One meter equals one block." },
                 { signature: "place(x, y, factoryIndex?)", description: "Build the selected block in the given direction. The optional index selects a factory; it defaults to 0." },
-                { signature: "weld()", description: "Connect nearby robot blocks when they can be joined." },
+                { signature: "print(value)", description: "Send a value to public chat. Requires a receiving dish." },
+                { signature: "selectBlock(name)", description: "Choose the block type for the robot's factory to build." },
+                { signature: "shoot(x, y)", description: "Fire at world coordinates. Requires a gun, a CPU, and stored gas." },
                 { signature: "wait(seconds)", description: "Pause the program for the given number of seconds." },
-                { signature: "print(value)", description: "Send a value to public chat. Requires a receiving dish." }
+                { signature: "weld()", description: "Connect nearby robot blocks when they can be joined." },
             ]
         },
         {
@@ -425,31 +430,36 @@ export default class GameConstants {
             apiEntries: [
                 { signature: "canMove()", description: "Return whether the robot has wheels." },
                 { signature: "canMine()", description: "Return whether the robot's drill is touching a mineral deposit." },
-                { signature: "hasCpu()", description: "Return whether the robot has a CPU." },
-                { signature: "hasDrill()", description: "Return whether the robot has a drill." },
-                { signature: "getId()", description: "Return the robot's numeric ID. It may change after a reload." },
-                { signature: "getLunestone()", description: "Return the amount of Lunestone stored in the robot." },
-                { signature: "getCosmorite()", description: "Return the amount of Cosmorite gas stored in the robot." },
+                { signature: "getGas()", description: "Return the amount of gas stored in the robot." },
                 { signature: "getFreeStorage()", description: "Return the robot's remaining storage capacity." },
-                { signature: "getMeterRange()", description: "Estimate how many meters the robot can travel with its current gas and movement setup." },
                 {
                     signature: "getChatText(index?)",
                     description: `Return public chat text. With no index, return all lines; index 0 is the oldest retained line, up to ${PUBLIC_CHAT_MAX_LINES - 1}. Out-of-range indices return an empty string. Requires a receiving dish.`
-                }
+                },
+                { signature: "getId()", description: "Return the robot's numeric ID." },
+                { signature: "getStone()", description: "Return the amount of stone stored in the robot." },
+                { signature: "getMeterRange()", description: "Estimate how many meters the robot can travel with its current gas and movement setup." },
+                { signature: "hasCpu()", description: "Return whether the robot has a CPU." },
+                { signature: "hasDrill()", description: "Return whether the robot has a drill." },
             ],
             note: "Programs also support assignments, if/else, while, return, and user-defined function calls."
         },
         {
             title: "FIELD WARNINGS",
-            body: "It is advised to not go through rocky zones, as the moon snakes will most certainly get you\n\n" +
-                "When you die, you drop half your gas and lunestone and respawn at your base.\n\n" +
-                "Robots need storage space to continue mining and gas to move or fire.\n\n" +
-                `A launch consumes its payload plus ${LAUNCH_GAS_COST} gas. The quota updates when the rocket has departed.`
+            body: "It is advised to not go through rocky zones, as the rocks may puncture your suit and cause your blood to boil.\n\n" +
+                "Try not to die, as we will only be able to recover half of the gas and stone you leave behind.\n\n" +
+                "Robots will not mine if their storage is full. They also use gas to do almost anything.\n\n" +
+                `A launch consumes its payload plus ${LAUNCH_GAS_COST} gas. The quota updates only when the rocket has exited Luna's orbit.`
         }
     ]
 }
 
 let nextId = 0
-export function generateId() {
-    return nextId++;
+export function generateId(id?: number) {
+    if (id === undefined) return nextId++
+    if (!Number.isSafeInteger(id) || id < 0 || id === Number.MAX_SAFE_INTEGER) {
+        throw new RangeError("Invalid generated ID")
+    }
+    nextId = Math.max(nextId, id + 1)
+    return id
 }
