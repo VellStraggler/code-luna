@@ -42,7 +42,7 @@ export function weldAtPointer(scene: MainScene, source: HPImage, pointer: Phaser
         const block = nearestBlocks[0]
         if (block.hp < block.maxHP && block.image.getBounds().contains(clickPosition.x, clickPosition.y)) {
             block.resetHP()
-            scene.sound.play("weld")
+            scene.playSpatialSound("weld", block.image.getPosition())
         } else scene.cancelAction()
     } else scene.cancelAction()
 }
@@ -58,7 +58,7 @@ export function summonFactoryBlock(scene: MainScene, source: HPImage, pointer: P
         const y = Math.round(pointer.worldY / BLOCK_RES) * BLOCK_RES
         scene.robots.push(ModularRobot.create(scene, x, y, BlockDefinition.factory)
             .addEnemyCollider(scene.player))
-        scene.sound.play("place")
+        scene.playSpatialSound("place", xy(x, y))
     } else scene.cancelAction()
 }
 

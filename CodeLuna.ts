@@ -18,7 +18,7 @@ import RobotCache from './main/RobotCache'
 import PublicChat from './main/PublicChat'
 import ResourceDrop from './main/ResourceDrop'
 import MyColors from './main/MyColors'
-import { audioAssetUrl, loadAssets } from './main/AssetLoader'
+import { loadAssets } from './main/AssetLoader'
 import {
     grabFreeBlockAtPointer,
     summonFactoryBlock,
@@ -33,6 +33,9 @@ import PauseMenu from './main/PauseMenu'
 import QuotaMenu from './main/QuotaMenu'
 import MineralDeposit from './main/MineralDeposit'
 import { randomMineralPosition, startingPositions } from './main/WorldLayout'
+import { clampPointToCircle, type CircularWorldBounds } from './main/WorldBoundary'
+import { shouldAttemptSpatialSound, spatialSoundVolume } from './main/SpatialAudio'
+import { moonOverlayAlpha } from './main/MoonOverlay'
 
 document.body.style.backgroundColor = MyColors.toCssHex(MyColors.black)
 
@@ -41,6 +44,7 @@ const DEBUG_MODE = import.meta.env.DEV && import.meta.env.VITE_GAME_DEBUG === "t
 export default class MainScene extends Phaser.Scene {
     player!: Player
     private ground!: Phaser.GameObjects.TileSprite
+    private moonOverlay!: Phaser.GameObjects.Image
     private groundRocks!: Phaser.Physics.Arcade.StaticGroup
     robots!: ModularRobots
     lasers: LaserShot[] = []
@@ -66,11 +70,10 @@ export default class MainScene extends Phaser.Scene {
     private gameElapsedMs = 0
     private prevShotTime: number = 0
     private robotCache!: RobotCache
+    worldCircle!: CircularWorldBounds
     private lastRobotSave = 0
     private loadingText!: Phaser.GameObjects.Text
 
-    laserSound!: HTMLAudioElement
-    painSound!: HTMLAudioElement
     drillSound!: Phaser.Sound.BaseSound
     walkSound!: Phaser.Sound.BaseSound
     robotMoveSound!: Phaser.Sound.BaseSound
@@ -90,7 +93,8 @@ export default class MainScene extends Phaser.Scene {
         })
         const baseUrl = import.meta.env.BASE_URL
         loadAssets(this.load, baseUrl)
-        this.painSound = new Audio(audioAssetUrl(baseUrl, "pain"))
+        if (!this.textures.exists("earth")) this.load.image("earth", `${baseUrl}assets/earth.png`)
+        if (!this.textures.exists("moon")) this.load.image("moon", `${baseUrl}assets/moon.png`)
     }
     
     create(data: { sandbox?: boolean } = {}) {
@@ -174,13 +178,18 @@ export default class MainScene extends Phaser.Scene {
             this.ground.getBounds(), DEBUG_MODE, this.textures.get("structure-base").get().height, this.isSandbox
         )
         this.createPlayer(start.player.x, start.player.y)
+        this.createEarthOnMap()
         const clearAreas = [start.base, start.player]
         if (DEBUG_MODE) clearAreas.push(xy(GameConstants.game.initialOreX, GameConstants.game.initialOreY))
-        this.groundRocks = createGroundRocks(this, this.ground, clearAreas)
+        this.groundRocks = createGroundRocks(this, this.ground, clearAreas, this.worldCircle)
 
         this.createBase(start.base.x, start.base.y)
 
         this.robots = new ModularRobots(this)
+        this.events.on(Phaser.Scenes.Events.POST_UPDATE, this.enforceWorldBoundary, this)
+        this.events.once("shutdown", () =>
+            this.events.off(Phaser.Scenes.Events.POST_UPDATE, this.enforceWorldBoundary, this)
+        )
 
         /// Player Firing Laser
         this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
@@ -190,8 +199,12 @@ export default class MainScene extends Phaser.Scene {
         for (let i = 0; i < start.mineralCount; i++) {
             this.createOre(DEBUG_MODE)
         }
-        this.robotCache = new RobotCache(this, () => this.GUI.showSaveWarning())
-        const loadedSave = !this.isSandbox && this.robotCache.load()
+        this.robotCache = new RobotCache(
+            this,
+            () => this.GUI.showSaveWarning(),
+            this.isSandbox ? GameConstants.persistence.sandboxStorageKey : GameConstants.persistence.storageKey
+        )
+        const loadedSave = this.robotCache.load()
         if (!loadedSave && start.starterRobot) this.robots.debug_createRobot()
         const saveRobots = () => this.robotCache.save()
         const saveWhenHidden = () => {
@@ -246,7 +259,9 @@ export default class MainScene extends Phaser.Scene {
     }
 
     cancelAction() {
-        if (!this.sound.get("cancelled")?.isPlaying) this.sound.play("cancelled")
+        if (!this.sound.get("cancelled")?.isPlaying) {
+            this.playSpatialSound("cancelled", this.player.getPosition())
+        }
     }
 
     isPlayerMoving() {
@@ -272,14 +287,181 @@ export default class MainScene extends Phaser.Scene {
         )
         this.ground.setDepth(-100)
         this.addWorldObject(this.ground)
-        randomizeGroundTiles(this, this.ground)
+        const bounds = this.ground.getBounds()
+        const centerX = (bounds.left + bounds.right) / 2
+        const centerY = (bounds.top + bounds.bottom) / 2
+        const radius = worldSize / 2
+        this.worldCircle = { x: centerX, y: centerY, radius: radius - GameConstants.world.borderWidth }
+        const boundary = this.add.circle(centerX, centerY, radius, MyColors.black)
+            .setDepth(this.ground.depth - 1)
+        this.addWorldObject(boundary)
+        this.createSpaceStars()
+        randomizeGroundTiles(this, this.ground, this.worldCircle)
+        this.ground.setVisible(false)
+        const moonTextureKey = "moon-overlay"
+        const moonTexture = this.textures.createCanvas(moonTextureKey, 256, 256)
+        if (!moonTexture) throw new Error("Could not create the moon overlay texture")
+        const moonContext = moonTexture.getContext()
+        moonContext.beginPath()
+        moonContext.arc(128, 125, 96, 0, Math.PI * 2)
+        moonContext.clip()
+        const moonSource = this.textures.get("moon").getSourceImage()
+        if (!(moonSource instanceof HTMLImageElement || moonSource instanceof HTMLCanvasElement)) {
+            throw new Error("The moon texture is not a drawable image")
+        }
+        moonContext.drawImage(moonSource, 0, 0)
+        moonTexture.refresh()
+        this.events.once("shutdown", () => this.textures.remove(moonTextureKey))
+        const moonScale = 2 * (this.worldCircle.radius + 10) / 192
+        const moonY = centerY + 3 * moonScale
+        const moonSize = 256 * moonScale
+        const tileMoonOverlay = this.add.image(centerX, moonY, moonTextureKey)
+            .setDisplaySize(moonSize, moonSize)
+            .setDepth(this.ground.depth + 0.5)
+            .setAlpha(0.2)
+            .disableInteractive()
+        this.addWorldObject(tileMoonOverlay)
+        this.moonOverlay = this.add.image(
+            centerX,
+            moonY,
+            moonTextureKey
+        ).setDisplaySize(moonSize, moonSize)
+            .setDepth(Number.MAX_SAFE_INTEGER)
+            .setAlpha(0)
+            .disableInteractive()
+        this.addWorldObject(this.moonOverlay)
+    }
+
+    private createSpaceStars() {
+        const random = new Phaser.Math.RandomDataGenerator(["code-luna-stars"])
+        const extent = this.worldCircle.radius +
+            Math.max(WINDOW.x, WINDOW.y) / (2 * GameConstants.game.minCameraZoom)
+        for (let index = 0; index < 300; index++) {
+            const star = this.add.circle(
+                this.worldCircle.x + (random.frac() * 2 - 1) * extent,
+                this.worldCircle.y + (random.frac() * 2 - 1) * extent,
+                4 + random.frac() * 7,
+                MyColors.white,
+                0.6 + random.frac() * 0.4
+            ).setDepth(this.ground.depth - 2)
+            this.addWorldObject(star)
+        }
+    }
+
+    private createEarthOnMap() {
+        const earthSize = 480
+        const distance = this.worldCircle.radius + Math.hypot(earthSize / 2, earthSize / 2) + 40
+        const earth = this.add.image(
+            this.worldCircle.x + distance / Math.sqrt(2) +
+                WINDOW.x * 0.1 / GameConstants.game.minCameraZoom,
+            this.worldCircle.y - distance / Math.sqrt(2),
+            "earth"
+        ).setDisplaySize(earthSize, earthSize)
+        this.addWorldObject(earth)
+    }
+
+    playSpatialSound(key: string, position: XY, fullVolume = 1): boolean {
+        const distance = this.spatialSoundDistance(position)
+        if (!shouldAttemptSpatialSound(distance)) return false
+        this.sound.play(key, {
+            volume: spatialSoundVolume(distance, this.cameras.main.zoom, GameConstants.game.maxCameraZoom, fullVolume)
+        })
+        return true
+    }
+
+    updateSpatialSound(sound: Phaser.Sound.BaseSound, position: XY, fullVolume = 1): boolean {
+        const distance = this.spatialSoundDistance(position)
+        if (!shouldAttemptSpatialSound(distance)) {
+            if (sound.isPlaying) sound.stop()
+            return false
+        }
+        const volume = spatialSoundVolume(
+            distance, this.cameras.main.zoom, GameConstants.game.maxCameraZoom, fullVolume
+        )
+        if ("setVolume" in sound && typeof sound.setVolume === "function") sound.setVolume(volume)
+        else if ("volume" in sound) sound.volume = volume
+        return true
+    }
+
+    spatialSoundDistance(position: XY): number {
+        const playerDistance = Phaser.Math.Distance.Between(
+            position.x, position.y, this.player.x, this.player.y
+        )
+        const camera = this.cameras.main.worldView
+        const cameraDistance = Phaser.Math.Distance.Between(
+            position.x, position.y, camera.centerX, camera.centerY
+        )
+        return Math.max(playerDistance, cameraDistance)
+    }
+
+    private enforceWorldBoundary() {
+        if (!this.player?.body || !this.robots) return
+        this.constrainImageToWorld(this.player)
+        for (const robot of this.robots) {
+            const blocks = robot.blocks.filter(block => !block.isHeldByPlayer && block.image.active)
+            let correction = { x: 0, y: 0 }
+            let greatestCorrection = 0
+            for (const block of blocks) {
+                const body = block.image.body
+                const extent = Math.hypot((body?.width ?? block.image.displayWidth) / 2,
+                    (body?.height ?? block.image.displayHeight) / 2)
+                const bounded = clampPointToCircle(
+                    { x: block.image.x, y: block.image.y }, this.worldCircle, extent
+                )
+                const dx = bounded.x - block.image.x
+                const dy = bounded.y - block.image.y
+                const distance = Math.hypot(dx, dy)
+                if (distance > greatestCorrection) {
+                    correction = { x: dx, y: dy }
+                    greatestCorrection = distance
+                }
+            }
+            if (greatestCorrection === 0) continue
+            robot.position = xy(robot.position.x + correction.x, robot.position.y + correction.y)
+            for (const block of blocks) {
+                block.image.setPosition(block.image.x + correction.x, block.image.y + correction.y)
+                const body = block.image.body
+                if (body instanceof Phaser.Physics.Arcade.Body) {
+                    body.updateFromGameObject()
+                    this.removeOutwardVelocity(body, block.image.x, block.image.y)
+                }
+            }
+        }
+    }
+
+    private constrainImageToWorld(image: HPImage) {
+        const body = image.body
+        const extent = Math.hypot((body?.width ?? image.displayWidth) / 2,
+            (body?.height ?? image.displayHeight) / 2)
+        const bounded = clampPointToCircle({ x: image.x, y: image.y }, this.worldCircle, extent)
+        if (bounded.x === image.x && bounded.y === image.y) return
+        image.setPosition(bounded.x, bounded.y)
+        if (body instanceof Phaser.Physics.Arcade.Body) {
+            body.updateFromGameObject()
+            this.removeOutwardVelocity(body, image.x, image.y)
+        }
+    }
+
+    private removeOutwardVelocity(body: Phaser.Physics.Arcade.Body, x: number, y: number) {
+        const dx = x - this.worldCircle.x
+        const dy = y - this.worldCircle.y
+        const length = Math.hypot(dx, dy)
+        if (length === 0) return
+        const nx = dx / length
+        const ny = dy / length
+        const outwardSpeed = body.velocity.x * nx + body.velocity.y * ny
+        if (outwardSpeed > 0) {
+            body.velocity.set(body.velocity.x - outwardSpeed * nx, body.velocity.y - outwardSpeed * ny)
+        }
     }
 
     createOre(debug = false) {
         const ore: MineralDeposit = new MineralDeposit(this, GameConstants.game.initialOreX, GameConstants.game.initialOreY, () =>
             debug
                 ? xy(Math.random() * TELEPORT_RANGE, Math.random() * TELEPORT_RANGE)
-                : randomMineralPosition(this.ground.getBounds(), ore.displayWidth, ore.displayHeight)
+                : randomMineralPosition(
+                    this.ground.getBounds(), ore.displayWidth, ore.displayHeight, this.worldCircle
+                )
         ).setImmovable(true)
         if (!debug) ore.randomTeleport()
         this.mineSites.push(ore)
@@ -322,6 +504,11 @@ export default class MainScene extends Phaser.Scene {
         }
 
         const scaledDelta = delta * this.gameSpeed
+        this.moonOverlay.setAlpha(moonOverlayAlpha(
+            this.cameras.main.zoom,
+            GameConstants.game.minCameraZoom,
+            GameConstants.game.moonOverlayStartZoom
+        ))
         this.gameElapsedMs += scaledDelta
         if(this.gameElapsedMs > this.prevFrameTime + FRAME_TIME_MS) {
             this.animateScene = true
@@ -329,6 +516,7 @@ export default class MainScene extends Phaser.Scene {
         }
         
         const playerWalking = this.controls.updateMovement(GAME_SPEED)
+        this.updateSpatialSound(this.walkSound, this.player.getPosition())
         this.player.updateDepth()
         if (!this.isSandbox) damagePlayerOnGroundRocks(this, this.groundRocks, playerWalking, scaledDelta)
         if (DEBUG_MODE && this.controls.spaceJustDown()) {
@@ -391,10 +579,14 @@ export default class MainScene extends Phaser.Scene {
             this.robotCache.save()
         }
 
-        const isAnyRobotDrilling = this.robots.robots.some(robot => robot.isDrilling)
-        if (isAnyRobotDrilling && !this.drillSound.isPlaying) {
-            this.drillSound.play()
-        } else if (!isAnyRobotDrilling && this.drillSound.isPlaying) {
+        const drillingRobot = this.robots.robots
+            .filter(robot => robot.isDrilling)
+            .sort((a, b) => this.spatialSoundDistance(a.getPosition()) - this.spatialSoundDistance(b.getPosition()))[0]
+        if (drillingRobot && this.updateSpatialSound(
+            this.drillSound, drillingRobot.getPosition(), GameConstants.audio.drillingVolume
+        )) {
+            if (!this.drillSound.isPlaying) this.drillSound.play()
+        } else if (!drillingRobot && this.drillSound.isPlaying) {
             this.drillSound.stop()
         }
     }

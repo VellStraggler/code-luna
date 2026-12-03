@@ -2,6 +2,7 @@ import CpuPart from "../bots/parts-and-blocks/CpuPart";
 import MainScene from "../CodeLuna";
 import GameConstants from "../main/constants";
 import HPImage from "../main/HPImage";
+import { xy } from "../main/XY"
 
 export default class Player extends HPImage {
     playerState: PlayerState = PlayerState.holdingNothing
@@ -18,11 +19,11 @@ export default class Player extends HPImage {
         this.updateDepth()
 
         scene.cameras.main.startFollow(this)
-        this.hurtSound = scene.painSound
     }
 
     override takeDamage(damageAmount: number) {
-        if (this.scene.isSandbox) return
+        if (this.scene.isSandbox || !this.visible) return
+        this.scene.playSpatialSound("pain", xy(this.x, this.y))
         super.takeDamage(damageAmount)
     }
 

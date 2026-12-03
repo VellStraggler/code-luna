@@ -147,7 +147,7 @@ export default class FactoryBlock extends ModularBlock {
         }
         this.scene.robots.push(printed)
         this.scene.robots.connectFreshBlocks()
-        this.scene.sound.play("print")
+        this.scene.playSpatialSound("print", this.image.getPosition())
         return PrintStrings.success
     }
 }

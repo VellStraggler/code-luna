@@ -5,6 +5,7 @@ import FactoryBlock from "../bots/parts-and-blocks/FactoryBlock"
 import { BlockDefinition } from "../bots/parts-and-blocks/BlockDefinition"
 import { PartDefinition } from "../bots/parts-and-blocks/PartDefinition"
 import GameConstants, { BLOCK_RES, Dirs } from "./constants"
+import { isRectangleInsideCircle } from "./WorldBoundary"
 import { xy } from "./XY"
 import type { MainStatsSnapshot } from "../player/MainStats"
 import PythonFunctions, { isProgramSnapshot, type ProgramSnapshot } from "./PythonFunctions"
@@ -82,7 +83,11 @@ function validSave(value: any): value is Save {
 export default class RobotCache {
     private enabled = true
 
-    constructor(private scene: MainScene, private warn: () => void) {}
+    constructor(
+        private scene: MainScene,
+        private warn: () => void,
+        private storageKey = GameConstants.persistence.storageKey
+    ) {}
 
     static summary(): { gasToShip: number, robots: number } | null {
         try {
@@ -106,7 +111,7 @@ export default class RobotCache {
     load(): boolean {
         let save: Save
         try {
-            const raw = localStorage.getItem(GameConstants.persistence.storageKey)
+            const raw = localStorage.getItem(this.storageKey)
             if (raw === null) return false
             const data: unknown = JSON.parse(raw)
             if (!validSave(data)) throw new Error(GameConstants.errors.invalidRobotSave)
@@ -192,8 +197,21 @@ export default class RobotCache {
             for (const [index, position] of (save.mineralSites ?? []).entries()) {
                 const site = this.scene.mineSites[index]
                 if (!site) continue
-                site.setPosition(position.x, position.y)
-                site.body?.reset(position.x, position.y)
+                const circle = this.scene.worldCircle
+                let restoredPosition = position
+                if (circle && !isRectangleInsideCircle(
+                    position.x - site.displayWidth / 2,
+                    position.y - site.displayHeight / 2,
+                    site.displayWidth,
+                    site.displayHeight,
+                    circle
+                )) {
+                    site.randomTeleport()
+                    restoredPosition = { x: site.x, y: site.y }
+                } else {
+                    site.setPosition(position.x, position.y)
+                }
+                site.body?.reset(restoredPosition.x, restoredPosition.y)
             }
             return true
         } catch (error) {
@@ -246,7 +264,7 @@ export default class RobotCache {
                 }))
             }
             if (!validSave(save)) throw new Error(GameConstants.errors.robotSaveInvalid)
-            localStorage.setItem(GameConstants.persistence.storageKey, JSON.stringify(save))
+            localStorage.setItem(this.storageKey, JSON.stringify(save))
         } catch (error) {
             this.disable(error)
         }

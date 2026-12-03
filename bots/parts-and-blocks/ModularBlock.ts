@@ -109,7 +109,8 @@ export default class ModularBlock extends BaseGameItem {
 
     public canAutoConnectTo(other: ModularBlock): boolean {
         if (this.isHeldByPlayer || other.isHeldByPlayer ||
-            this.robot === other.robot || (!this.isFresh && !other.isFresh)) return false
+            this.robot === other.robot ||
+            (!this.isFresh && !other.isFresh && this.hp >= this.maxHP && other.hp >= other.maxHP)) return false
         if (this.blockType === BlockDefinition.wheel && other.blockType === BlockDefinition.wheel) return false
         return !this.robot.blocks.some(block => block.printedBy?.robot === other.robot) &&
             !other.robot.blocks.some(block => block.printedBy?.robot === this.robot)
@@ -141,7 +142,7 @@ export default class ModularBlock extends BaseGameItem {
         this.scene.uiCamera.ignore(spark)
         this.scene.addWorldObject(spark)
         this.scene.time.delayedCall(FRAME_TIME_MS, () => spark.destroy())
-        this.scene.sound.play("weld")
+        this.scene.playSpatialSound("weld", xy(sparkX, sparkY))
         return true
     }
 

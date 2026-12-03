@@ -1,4 +1,5 @@
 import GameConstants, { BASE_POS } from "./constants"
+import { isRectangleInsideCircle, type CircularWorldBounds } from "./WorldBoundary"
 import { xy } from "./XY"
 
 type Bounds = { left: number, right: number, top: number, bottom: number }
@@ -17,11 +18,19 @@ export function startingPositions(bounds: Bounds, debug: boolean, baseHeight: nu
     }
 }
 
-export function randomMineralPosition(bounds: Bounds, width: number, height: number) {
+export function randomMineralPosition(
+    bounds: Bounds, width: number, height: number, circle?: CircularWorldBounds
+) {
     const halfWidth = Math.min(width / 2, (bounds.right - bounds.left) / 2)
     const halfHeight = Math.min(height / 2, (bounds.bottom - bounds.top) / 2)
-    return xy(
-        bounds.left + halfWidth + Math.random() * (bounds.right - bounds.left - 2 * halfWidth),
-        bounds.top + halfHeight + Math.random() * (bounds.bottom - bounds.top - 2 * halfHeight)
-    )
+    let position
+    do {
+        position = xy(
+            bounds.left + halfWidth + Math.random() * (bounds.right - bounds.left - 2 * halfWidth),
+            bounds.top + halfHeight + Math.random() * (bounds.bottom - bounds.top - 2 * halfHeight)
+        )
+    } while (circle && !isRectangleInsideCircle(
+        position.x - halfWidth, position.y - halfHeight, halfWidth * 2, halfHeight * 2, circle
+    ))
+    return position
 }

@@ -15,16 +15,20 @@ vi.mock("phaser", () => ({
 
 import { createGroundRocks, damagePlayerOnGroundRocks } from "../main/GroundRocks"
 import { randomizeGroundTiles } from "../main/GroundTiles"
+import { type CircularWorldBounds } from "../main/WorldBoundary"
 import { randomMineralPosition, startingPositions } from "../main/WorldLayout"
 import GameConstants, { BASE_POS } from "../main/constants"
 
 afterEach(() => vi.restoreAllMocks())
 
-function createGround(debug = false) {
+function createGround(debug = false, circle?: CircularWorldBounds) {
     const rocks: { x: number, y: number, key: string, depth: number }[] = []
     const group = {
         create(x: number, y: number, key: string) {
-            const rock = { x, y, key, depth: 0, setDepth(depth: number) { this.depth = depth; return this } }
+            const rock = {
+                x, y, key, depth: 0,
+                setDepth(depth: number) { this.depth = depth; return this }
+            }
             rocks.push(rock)
             return rock
         }
@@ -44,7 +48,7 @@ function createGround(debug = false) {
     const start = startingPositions(ground.getBounds(), debug, 48)
     const clearAreas: { x: number, y: number }[] = [start.base, start.player]
     if (debug) clearAreas.push({ x: GameConstants.game.initialOreX, y: GameConstants.game.initialOreY })
-    const result = createGroundRocks(scene, ground, clearAreas)
+    const result = createGroundRocks(scene, ground, clearAreas, circle)
     return { rocks, group, result, scene, player, ground, clearAreas }
 }
 
@@ -73,10 +77,14 @@ describe("ground rocks", () => {
             const context = {
                 imageSmoothingEnabled: true,
                 save: vi.fn(), restore: vi.fn(), translate: vi.fn(), drawImage: vi.fn(),
-                rotate: vi.fn((rotation: number) => rotations.push(rotation))
+                rotate: vi.fn((rotation: number) => rotations.push(rotation)),
+                beginPath: vi.fn(), arc: vi.fn(), clip: vi.fn()
             }
             const refresh = vi.fn()
-            const chunk = { setOrigin: vi.fn().mockReturnThis(), setDepth: vi.fn().mockReturnThis() }
+            const chunk = {
+                setOrigin: vi.fn().mockReturnThis(),
+                setDepth: vi.fn().mockReturnThis()
+            }
             const createCanvas = vi.fn(() => ({ getContext: () => context, refresh }))
             const remove = vi.fn()
             let shutdown = () => {}
@@ -95,16 +103,19 @@ describe("ground rocks", () => {
                 .mockReturnValueOnce(0).mockReturnValueOnce(0.25)
                 .mockReturnValueOnce(0.5).mockReturnValueOnce(0.75)
                 .mockReturnValue(0)
-            randomizeGroundTiles(scene, ground)
+            const circle = { x: 0, y: 0, radius: 1000 }
+            randomizeGroundTiles(scene, ground, circle)
             expect(createCanvas.mock.calls).toEqual([
-                ["ground-tiles-0", 1024, 1024], ["ground-tiles-1", 76, 1024],
-                ["ground-tiles-2", 1024, 76], ["ground-tiles-3", 76, 76]
+                ["ground-tiles-0", 1028, 1028], ["ground-tiles-1", 80, 1028],
+                ["ground-tiles-2", 1028, 80], ["ground-tiles-3", 80, 80]
             ])
-            expect(rotations).toHaveLength(18 * 18)
+            expect(rotations).toHaveLength(17 * 17 + 17 * 2 + 2 * 17 + 2 * 2)
             expect(rotations.slice(0, 4)).toEqual([0, Math.PI / 2, Math.PI, 3 * Math.PI / 2])
             expect(context.imageSmoothingEnabled).toBe(false)
             expect(refresh).toHaveBeenCalledTimes(4)
-            expect(scene.add.image).toHaveBeenCalledWith(24, 24, "ground-tiles-3")
+            expect(scene.add.image).toHaveBeenCalledWith(22, 22, "ground-tiles-3")
+            expect(context.arc).toHaveBeenCalledTimes(4)
+            expect(context.clip).toHaveBeenCalledTimes(4)
             expect(scene.addWorldObject).toHaveBeenCalledTimes(4)
             shutdown()
             expect(remove.mock.calls.map(([key]) => key))
@@ -125,6 +136,13 @@ describe("ground rocks", () => {
         expect(result).toBe(group)
         expect(scene.physics.add.collider).not.toHaveBeenCalled()
         expect(scene.addWorldObject).toHaveBeenCalledTimes(rocks.length)
+    })
+
+    it("keeps rock tiles entirely inside the circular world boundary", () => {
+        const circle = { x: 0, y: 0, radius: 1000 }
+        const { rocks } = createGround(false, circle)
+        expect(rocks.length).toBeGreaterThan(0)
+        expect(rocks.every(rock => Math.hypot(rock.x, rock.y) + Math.hypot(32, 32) <= circle.radius)).toBe(true)
     })
 
     describe("world starting layout", () => {
@@ -169,6 +187,18 @@ describe("ground rocks", () => {
             expect([first.x, first.y]).toEqual([-2492, -1892])
             expect(last.x).toBeCloseTo(2492, 1)
             expect(last.y).toBeCloseTo(3092, 1)
+            expect(random).toHaveBeenCalledTimes(4)
+        })
+
+        it("retries mineral positions until their full sprite is inside the circular map", () => {
+            const random = vi.spyOn(Math, "random")
+                .mockReturnValueOnce(0.9999).mockReturnValueOnce(0.9999)
+                .mockReturnValueOnce(0.8).mockReturnValueOnce(0.5)
+            const circle = { x: 0, y: 0, radius: 100 }
+            const position = randomMineralPosition(
+                { left: -100, right: 100, top: -100, bottom: 100 }, 20, 20, circle
+            )
+            expect(Math.hypot(position.x, position.y) + Math.hypot(10, 10)).toBeLessThanOrEqual(circle.radius)
             expect(random).toHaveBeenCalledTimes(4)
         })
     })

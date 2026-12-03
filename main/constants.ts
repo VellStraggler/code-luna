@@ -205,6 +205,10 @@ export default class GameConstants {
         robotMoveVolume: 0.1
     }
 
+    static readonly world = {
+        borderWidth: BLOCK_RES * 8
+    }
+
     static readonly ground = {
         rockSeed: 5393,
         rockTileChance: 0.45,
@@ -233,6 +237,7 @@ export default class GameConstants {
         cameraZoomSpeed: 0.005,
         minCameraZoom: 0.1,
         maxCameraZoom: 3,
+        moonOverlayStartZoom: 0.15,
         uiCameraZoom: 1,
         initialPlayerX: 400,
         initialPlayerY: 350,
@@ -378,6 +383,7 @@ export default class GameConstants {
 
     static readonly persistence = {
         storageKey: "code-luna-robots-v1",
+        sandboxStorageKey: "code-luna-sandbox-robots-v1",
         version: 1 as const,
         maxPartsPerBlock: 4
     }

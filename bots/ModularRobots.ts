@@ -4,7 +4,7 @@ import { xy } from "../main/XY"
 import { BlockDefinition } from "./parts-and-blocks/BlockDefinition"
 import ModularRobot from "./ModularRobot"
 import { PartDefinition } from "./parts-and-blocks/PartDefinition"
-import { BLOCK_RES, MINING_RATE_MS } from "../main/constants"
+import GameConstants, { BLOCK_RES, MINING_RATE_MS } from "../main/constants"
 import ModularBlock from "./parts-and-blocks/ModularBlock"
 import * as Phaser from 'phaser'
 
@@ -56,9 +56,15 @@ export default class ModularRobots {
 
     updateMovementSound() {
         const sound = this.scene.robotMoveSound
-        const driving = this.robots.some(robot => robot.isDriving)
-        if (driving && !sound.isPlaying) sound.play()
-        else if (!driving && sound.isPlaying) sound.stop()
+        const drivingRobot = this.robots
+            .filter(robot => robot.isDriving)
+            .sort((a, b) => this.scene.spatialSoundDistance(a.getPosition()) -
+                this.scene.spatialSoundDistance(b.getPosition()))[0]
+        if (drivingRobot && this.scene.updateSpatialSound(
+            sound, drivingRobot.getPosition(), GameConstants.audio.robotMoveVolume
+        )) {
+            if (!sound.isPlaying) sound.play()
+        } else if (!drivingRobot && sound.isPlaying) sound.stop()
     }
 
     connectWeldingBlocks(target?: ModularRobot) {
@@ -97,7 +103,7 @@ export default class ModularRobots {
     connectFreshBlocks() {
         for (const robot of [...this.robots]) {
             for (const block of [...robot.blocks]) {
-                if (!block.isFresh || block.robot !== robot) continue
+                if ((!block.isFresh && block.hp >= block.maxHP) || block.robot !== robot) continue
                 let connected = false
                 for (const otherRobot of [...this.robots]) {
                     if (otherRobot === block.robot) continue

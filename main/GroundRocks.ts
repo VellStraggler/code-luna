@@ -1,9 +1,13 @@
 import * as Phaser from "phaser"
 import type MainScene from "../CodeLuna"
 import GameConstants from "./constants"
+import { isRectangleInsideCircle, type CircularWorldBounds } from "./WorldBoundary"
 
 export function createGroundRocks(
-    scene: MainScene, ground: Phaser.GameObjects.TileSprite, clearAreas: { x: number, y: number }[]
+    scene: MainScene,
+    ground: Phaser.GameObjects.TileSprite,
+    clearAreas: { x: number, y: number }[],
+    circle?: CircularWorldBounds
 ) {
     const bounds = ground.getBounds()
     const tileWidth = ground.frame.width
@@ -20,7 +24,7 @@ export function createGroundRocks(
                 const dy = Math.max(y - point.y, 0, point.y - (y + tileHeight))
                 return dx * dx + dy * dy < clearance * clearance
             })
-            if (!selected || nearSpawn) continue
+            if (!selected || nearSpawn || (circle && !isRectangleInsideCircle(x, y, tileWidth, tileHeight, circle))) continue
 
             const rock = rocks.create(x + tileWidth / 2, y + tileHeight / 2, "rocks-tile-overlay")
                 .setDepth(ground.depth + 1)

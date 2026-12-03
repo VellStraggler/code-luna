@@ -330,14 +330,14 @@ describe("main menu", () => {
         expect(start).not.toHaveBeenCalled()
         buttons[0].handlers.pointerdown()
         expect(RobotCache.clear).not.toHaveBeenCalled()
-        expect(start).toHaveBeenCalledExactlyOnceWith("MainScene")
+        expect(start).toHaveBeenCalledExactlyOnceWith("MainScene", { sandbox: false })
     })
 
     it("clears saved progress before starting a normal new game", () => {
         const { buttons, start } = createMenu({ gasToShip: 100, robots: 4 })
         buttons[1].handlers.pointerdown()
         expect(RobotCache.clear).toHaveBeenCalledOnce()
-        expect(start).toHaveBeenCalledExactlyOnceWith("MainScene")
+        expect(start).toHaveBeenCalledExactlyOnceWith("MainScene", { sandbox: false })
     })
 
     it("starts sandbox mode without clearing normal saved progress", () => {

@@ -12,18 +12,25 @@ function createRobot() {
     robot.goal = { x: 100, y: 0 }
     robot.blocks = [{ storedCosmorite: 1 }]
     robot.maxSpeed = 1
+    robot.position = { x: 0, y: 0 }
+    robot.getPosition = () => robot.position
     return robot
 }
 
 function createRobots(robots: ModularRobot[]) {
     const sound = {
         isPlaying: false,
+        volume: 1,
         play: vi.fn(function (this: any) { this.isPlaying = true }),
-        stop: vi.fn(function (this: any) { this.isPlaying = false })
+        stop: vi.fn(function (this: any) { this.isPlaying = false }),
     }
     const collection: any = Object.create(ModularRobots.prototype)
     collection.robots = robots
-    collection.scene = { robotMoveSound: sound }
+    collection.scene = {
+        robotMoveSound: sound,
+        spatialSoundDistance: vi.fn(() => 0),
+        updateSpatialSound: vi.fn(() => true)
+    }
     return { collection, sound }
 }
 

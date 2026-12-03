@@ -105,7 +105,7 @@ export default class MainMenu extends Phaser.Scene {
             addMenuButton(this,
                 `Continue (${progress}/${GameConstants.game.gasQuota}, ${summary.robots} robots)`,
                 WINDOW_HALF.y,
-                () => this.start()
+                () => this.start("MainScene", { sandbox: false })
             )
         }
 
@@ -117,7 +117,7 @@ export default class MainMenu extends Phaser.Scene {
                 warning.setText("Could not clear saved progress. Check browser storage.")
                 return
             }
-            this.start()
+            this.start("MainScene", { sandbox: false })
         })
 
         addMenuButton(this, "Sandbox mode", WINDOW_HALF.y + (summary ? 120 : 60), () => {

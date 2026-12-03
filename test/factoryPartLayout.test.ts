@@ -27,7 +27,7 @@ function printParts(parts: PartDefinition[], partLimit = 4, selectedBlock: any =
     }
     vi.mocked(ModularRobot.create).mockReturnValue({ blocks: [block], reload: vi.fn() } as any)
     const factory: any = Object.create(FactoryBlock.prototype)
-    factory.image = { active: true }
+    factory.image = { active: true, getPosition: () => xy(10, 20) }
     factory.robot = { blocks: [factory] }
     factory.localPos = xy()
     factory.selectedBlock = selectedBlock
@@ -39,16 +39,17 @@ function printParts(parts: PartDefinition[], partLimit = 4, selectedBlock: any =
         cancelAction: vi.fn(),
         mainStats: { getGas: () => 100, getLunestone: () => 100, incGas: vi.fn(), incLunestone: vi.fn() },
         robots: { push: vi.fn(), connectFreshBlocks: vi.fn() },
-        sound: { play: vi.fn() }
+        sound: { play: vi.fn() },
+        playSpatialSound: vi.fn()
     }
-    return { result: factory.print(), block, sound: factory.scene.sound }
+    return { result: factory.print(), block, sound: factory.scene.sound, playSpatialSound: factory.scene.playSpatialSound }
 }
 
 describe("factory part layout", () => {
     it("plays the print sound after printing", () => {
-        const { result, sound } = printParts([])
+        const { result, playSpatialSound } = printParts([])
         expect(result).toBe(PrintStrings.success)
-        expect(sound.play).toHaveBeenCalledWith("print")
+        expect(playSpatialSound).toHaveBeenCalledWith("print", xy(10, 20))
     })
 
     it.each([

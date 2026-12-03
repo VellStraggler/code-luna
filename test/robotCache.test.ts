@@ -52,6 +52,28 @@ describe("local game cache", () => {
         expect(new RobotCache(createScene(), vi.fn()).load()).toBe(false)
     })
 
+    it("stores sandbox progress under a separate key", () => {
+        const normalSave = JSON.stringify({ normal: true })
+        const values = new Map([[GameConstants.persistence.storageKey, normalSave]])
+        const storage = {
+            getItem: vi.fn((key: string) => values.get(key) ?? null),
+            removeItem: vi.fn((key: string) => { values.delete(key) }),
+            setItem: vi.fn((key: string, value: string) => { values.set(key, value) })
+        }
+        vi.stubGlobal("localStorage", storage)
+        const scene = createScene()
+        scene.mainStats.gasToShip = 100
+
+        new RobotCache(scene, vi.fn(), GameConstants.persistence.sandboxStorageKey).save()
+
+        expect(values.get(GameConstants.persistence.storageKey)).toBe(normalSave)
+        expect(values.has(GameConstants.persistence.sandboxStorageKey)).toBe(true)
+        expect(storage.setItem).toHaveBeenCalledExactlyOnceWith(
+            GameConstants.persistence.sandboxStorageKey,
+            expect.any(String)
+        )
+    })
+
     it.each([null, "{broken", JSON.stringify({ version: -1, robots: [] })])(
         "does not offer to continue missing or invalid saves",
         raw => {
@@ -128,6 +150,34 @@ describe("local game cache", () => {
         expect(restored.mineSites[0].body.reset).toHaveBeenCalledExactlyOnceWith(-120, 450)
         expect(restored.mineSites[1].setPosition).toHaveBeenCalledExactlyOnceWith(900, -35)
         expect(restored.mineSites[1].body.reset).toHaveBeenCalledExactlyOnceWith(900, -35)
+    })
+
+    it("respawns saved mineral sites that are outside the circular world", () => {
+        createStorage()
+        const scene = createScene()
+        scene.mineSites = [
+            { x: 200, y: 0, displayWidth: 20, displayHeight: 20, setPosition(x: number, y: number) {
+                this.x = x
+                this.y = y
+            } }
+        ]
+        new RobotCache(scene, vi.fn()).save()
+
+        const restored = createScene()
+        restored.worldCircle = { x: 0, y: 0, radius: 100 }
+        const site = {
+            x: 200,
+            y: 0,
+            displayWidth: 20,
+            displayHeight: 20,
+            setPosition(x: number, y: number) { this.x = x; this.y = y },
+            randomTeleport() { this.setPosition(0, 0) },
+            body: { reset: vi.fn() }
+        }
+        restored.mineSites = [site]
+        expect(new RobotCache(restored, vi.fn()).load()).toBe(true)
+        expect([site.x, site.y]).toEqual([0, 0])
+        expect(site.body.reset).toHaveBeenCalledExactlyOnceWith(0, 0)
     })
 
     it("loads older robot-only saves without changing player defaults", () => {

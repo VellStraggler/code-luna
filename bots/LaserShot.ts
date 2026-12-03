@@ -68,7 +68,7 @@ export default class LaserShot {
             this.dead = true
         })
 
-        scene.sound.play("laser")
+        scene.playSpatialSound("laser", start)
         scene.lasers.push(this)
         this.update(0)
     }

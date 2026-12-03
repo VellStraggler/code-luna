@@ -14,7 +14,6 @@ export default class HPImage extends Phaser.Physics.Arcade.Image implements IGam
     public isOverlapped: boolean = false
     public isAnimated: boolean = false
     public readonly textureless: boolean
-    public hurtSound!: HTMLAudioElement
     public isFrameOne: boolean = false
     protected shadow: Phaser.Physics.Arcade.Image | null
     private readonly useBoxShadow: boolean
@@ -159,7 +158,6 @@ export default class HPImage extends Phaser.Physics.Arcade.Image implements IGam
         } else {   
             this.showHPOnlyNow()
         }
-        this.hurtSound?.play()
     }
     isDead() {
         return (this.hp <= 0)

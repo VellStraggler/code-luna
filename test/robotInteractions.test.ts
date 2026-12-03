@@ -23,6 +23,7 @@ function createScene(robots: any[] = []) {
         robots: Object.assign(robots, { push: vi.fn() }),
         cancelAction: vi.fn(),
         sound: { play: vi.fn() },
+        playSpatialSound: vi.fn(),
         player: {},
         mainStats: { getLunestone: vi.fn(() => 1), incLunestone: vi.fn() }
     } as any
@@ -97,7 +98,7 @@ describe("robot interactions", () => {
         scene.robots.splice(0, 1)
         weldAtPointer(scene, source, { worldX: 4, worldY: 0 } as any)
         expect(first.resetHP).toHaveBeenCalledOnce()
-        expect(scene.sound.play).toHaveBeenCalledWith("weld")
+        expect(scene.playSpatialSound).toHaveBeenCalledWith("weld", { x: 5, y: 0 })
     })
 
     it("places an affordable factory on the block grid and rejects distant actions", () => {
@@ -108,7 +109,7 @@ describe("robot interactions", () => {
         expect(ModularRobot.create).toHaveBeenCalledWith(scene, 16, 32, BlockDefinition.factory)
         expect(scene.mainStats.incLunestone).toHaveBeenCalledWith(-1)
         expect(scene.robots.push).toHaveBeenCalledWith(factory)
-        expect(scene.sound.play).toHaveBeenCalledWith("place")
+        expect(scene.playSpatialSound).toHaveBeenCalledWith("place", { x: 16, y: 32 })
 
         summonFactoryBlock(scene, source, { worldX: 200, worldY: 0 } as any)
         expect(scene.cancelAction).toHaveBeenCalledOnce()

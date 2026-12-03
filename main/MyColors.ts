@@ -9,7 +9,7 @@ export default class MyColors {
     static readonly darkRed = 0x8b0000
     static readonly darkGreen = 0x123d12
 
-    static readonly gameBackground = 0x444444
+    static readonly gameBackground = MyColors.black
     static readonly chatHeader = MyColors.darkGreen
     static readonly baseArrow = 0x87cefa
     static readonly warning = 0xff8080
