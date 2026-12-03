@@ -27,6 +27,21 @@ export default class Player extends HPImage {
         super.takeDamage(damageAmount)
     }
 
+    protected override onDeath() {
+        const gas = this.scene.mainStats.getGas() / 2
+        const lunestone = this.scene.mainStats.getLunestone() / 2
+        if (gas > 0) {
+            this.scene.addResourceDrop(this.x, this.y, "icon-cosmorite", gas)
+            this.scene.mainStats.incGas(-gas)
+        }
+        if (lunestone > 0) {
+            this.scene.addResourceDrop(this.x, this.y, "icon-lunestone", lunestone)
+            this.scene.mainStats.incLunestone(-lunestone)
+        }
+        this.respawn()
+        this.setPosition(this.scene.playerBase.x, this.scene.playerBase.y)
+    }
+
     override updateShadow() {
         this.shadow?.setPosition(this.x, this.y)
     }

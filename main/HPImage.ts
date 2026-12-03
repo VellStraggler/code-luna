@@ -153,11 +153,14 @@ export default class HPImage extends Phaser.Physics.Arcade.Image implements IGam
         }
         this.hp = Math.max(0,this.hp - damageAmount)
         if (this.isDead()) {
-            this.respawn()
-            this.randomTeleport()
+            this.onDeath()
         } else {   
             this.showHPOnlyNow()
         }
+    }
+    protected onDeath() {
+        this.respawn()
+        this.randomTeleport()
     }
     isDead() {
         return (this.hp <= 0)

@@ -258,6 +258,10 @@ export default class MainScene extends Phaser.Scene {
         if (!this.worldLayer.list.includes(object)) this.worldLayer.add(object)
     }
 
+    addResourceDrop(x: number, y: number, texture: "icon-cosmorite" | "icon-lunestone", amount: number) {
+        this.resourceDrops.push(new ResourceDrop(this, x, y, texture, amount))
+    }
+
     cancelAction() {
         if (!this.sound.get("cancelled")?.isPlaying) {
             this.playSpatialSound("cancelled", this.player.getPosition())

@@ -45,6 +45,10 @@ export default class Handbook {
             .game-handbook .handbook-drag-bar { height:${GameConstants.handbook.dragBarHeight}px;flex:none;cursor:move;background:${MyColors.toCssHex(MyColors.handbookDragBar)};touch-action:none; }
             .game-handbook h2 { margin:12px 0;font-size:${GameConstants.handbook.titleFontSize}px; }
             .game-handbook .handbook-body { flex:1;overflow:auto;white-space:pre-wrap;font-size:${GameConstants.handbook.bodyFontSize}px;line-height:1.45; }
+            .game-handbook .handbook-api-entry { margin-bottom:8px;white-space:normal; }
+            .game-handbook .handbook-api-signature { display:block;box-sizing:border-box;padding:4px 6px;border:2px solid ${MyColors.toCssHex(MyColors.white)};background:${MyColors.toCssHex(MyColors.green)}99;color:${MyColors.toCssHex(MyColors.white)};font-family:monospace;font-weight:bold;overflow-wrap:anywhere; }
+            .game-handbook .handbook-api-description { margin:3px 4px 0;line-height:1.35; }
+            .game-handbook .handbook-api-note { margin-top:10px;white-space:normal; }
             .game-handbook .handbook-footer { display:flex;align-items:center;justify-content:space-between;margin-top:${GameConstants.handbook.footerMarginTop}px; }
             .game-handbook button { border:0;background:transparent;color:${MyColors.toCssHex(MyColors.handbookBorder)};font-size:${GameConstants.handbook.buttonFontSize}px;font-weight:bold;cursor:pointer; }
             .game-handbook .handbook-close { position:absolute;top:4px;right:4px;font-size:${GameConstants.handbook.closeButtonFontSize}px; }
@@ -162,8 +166,31 @@ export default class Handbook {
     }
 
     private render() {
-        this.title.textContent = GameConstants.handbookPages[this.page].title
-        this.body.textContent = GameConstants.handbookPages[this.page].body
+        const page = GameConstants.handbookPages[this.page]
+        this.title.textContent = page.title
+        if (page.apiEntries) {
+            this.body.replaceChildren()
+            for (const { signature, description } of page.apiEntries) {
+                const entry = document.createElement("section")
+                entry.className = "handbook-api-entry"
+                const signatureElement = document.createElement("code")
+                signatureElement.className = "handbook-api-signature"
+                signatureElement.textContent = signature
+                const descriptionElement = document.createElement("div")
+                descriptionElement.className = "handbook-api-description"
+                descriptionElement.textContent = description
+                entry.append(signatureElement, descriptionElement)
+                this.body.appendChild(entry)
+            }
+            if (page.note) {
+                const note = document.createElement("div")
+                note.className = "handbook-api-note"
+                note.textContent = page.note
+                this.body.appendChild(note)
+            }
+        } else {
+            this.body.textContent = page.body
+        }
         this.body.scrollTop = 0
         this.pageNumber.textContent = `${this.page + 1} / ${GameConstants.handbookPages.length}`
         this.back.style.opacity = this.page === 0

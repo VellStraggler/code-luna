@@ -214,7 +214,7 @@ export default class GameConstants {
         rockTileChance: 0.45,
         rockSpawnClearance: BLOCK_RES * 6,
         rockDamageChance: 0.1,
-        rockDamagePerSecond: 10
+        rockDamagePerSecond: 20
     }
 
     static readonly handbook = {
@@ -407,26 +407,42 @@ export default class GameConstants {
         },
         {
             title: "ROBOT API: ACTIONS",
-            body: "move(x, y) - move relative to the robot in meters (1 block = 1 meter)\n" +
-                "aim(x, y), shoot(x, y) - aim or fire at world coordinates\n" +
-                "goToMine(), goHome() - set a destination\n" +
-                "selectBlock(name), place(x, y, factoryIndex)\n" +
-                "weld() - connect nearby blocks\n" +
-                "wait(seconds) - pause the program\n" +
-                "print(value) - write to public chat"
+            apiEntries: [
+                { signature: "move(x, y)", description: "Move to a position relative to the robot. One meter equals one block." },
+                { signature: "aim(x, y)", description: "Aim the robot's weapons toward world coordinates." },
+                { signature: "shoot(x, y)", description: "Fire at world coordinates. Requires a gun, a CPU, and stored Cosmorite." },
+                { signature: "goToMine()", description: "Set a course for the nearest mineral deposit." },
+                { signature: "goHome()", description: "Set a course for the player base." },
+                { signature: "selectBlock(name)", description: "Choose the block type for the robot's factory to build." },
+                { signature: "place(x, y, factoryIndex?)", description: "Build the selected block in the given direction. The optional index selects a factory; it defaults to 0." },
+                { signature: "weld()", description: "Connect nearby robot blocks when they can be joined." },
+                { signature: "wait(seconds)", description: "Pause the program for the given number of seconds." },
+                { signature: "print(value)", description: "Send a value to public chat. Requires a receiving dish." }
+            ]
         },
         {
             title: "ROBOT API: QUERIES",
-            body: "canMove(), canMine(), hasCpu(), hasDrill()\n\n" +
-                "getId() - the robot's current numeric ID (may change after a reload)\n\n" +
-                "getLunestone(), getCosmorite(), getFreeStorage(), getMeterRange()\n\n" +
-                `getChatText() returns all chat lines. getChatText(0) returns the oldest line; ` +
-                `indices 0-${PUBLIC_CHAT_MAX_LINES - 1} address up to the latest ${PUBLIC_CHAT_MAX_LINES} lines. Missing lines return an empty string.\n\n` +
-                "Programs support assignments, if/else, while, return and function calls."
+            apiEntries: [
+                { signature: "canMove()", description: "Return whether the robot has wheels." },
+                { signature: "canMine()", description: "Return whether the robot's drill is touching a mineral deposit." },
+                { signature: "hasCpu()", description: "Return whether the robot has a CPU." },
+                { signature: "hasDrill()", description: "Return whether the robot has a drill." },
+                { signature: "getId()", description: "Return the robot's numeric ID. It may change after a reload." },
+                { signature: "getLunestone()", description: "Return the amount of Lunestone stored in the robot." },
+                { signature: "getCosmorite()", description: "Return the amount of Cosmorite gas stored in the robot." },
+                { signature: "getFreeStorage()", description: "Return the robot's remaining storage capacity." },
+                { signature: "getMeterRange()", description: "Estimate how many meters the robot can travel with its current gas and movement setup." },
+                {
+                    signature: "getChatText(index?)",
+                    description: `Return public chat text. With no index, return all lines; index 0 is the oldest retained line, up to ${PUBLIC_CHAT_MAX_LINES - 1}. Out-of-range indices return an empty string. Requires a receiving dish.`
+                }
+            ],
+            note: "Programs also support assignments, if/else, while, return, and user-defined function calls."
         },
         {
             title: "FIELD WARNINGS",
             body: "It is advised to not go through rocky zones, as the moon snakes will most certainly get you\n\n" +
+                "When you die, you drop half your gas and lunestone and respawn at your base.\n\n" +
                 "Robots need storage space to continue mining and gas to move or fire.\n\n" +
                 `A launch consumes its payload plus ${LAUNCH_GAS_COST} gas. The quota updates when the rocket has departed.`
         }
