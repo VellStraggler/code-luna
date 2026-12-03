@@ -240,6 +240,7 @@ export default class GameConstants {
         moonOverlayStartZoom: 0.15,
         moonOverlayFullOpacityZoom: 0.12,
         uiCameraZoom: 1,
+        introMoonViewDurationMs: 500,
         introZoomDurationMs: 4000,
         introBasePauseDurationMs: 2000,
         introWalkOutDurationMs: 500,

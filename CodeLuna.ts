@@ -253,27 +253,32 @@ export default class MainScene extends Phaser.Scene {
 
         const camera = this.cameras.main
         camera.setZoom(GameConstants.game.minCameraZoom)
-        camera.zoomTo(
-            GameConstants.game.initialCameraZoom,
-            GameConstants.game.introZoomDurationMs,
-            "Sine.easeInOut"
-        )
-        this.time.delayedCall(GameConstants.game.introZoomDurationMs, () => {
-            this.time.delayedCall(GameConstants.game.introBasePauseDurationMs, () => {
-                this.introWalking = true
-                this.player.setVisible(true)
-                this.walkSound.play()
-                this.time.delayedCall(GameConstants.game.introWalkOutDurationMs, () => {
-                    this.introWalking = false
-                    this.player.setVelocity(0, 0)
-                    this.walkSound.stop()
-                    this.time.delayedCall(
-                        GameConstants.game.introExitPauseDurationMs,
-                        () => this.finishNewGameIntro()
-                    )
-                })
-            })
+        this.time.delayedCall(GameConstants.game.introMoonViewDurationMs, () => {
+            camera.zoomTo(
+                GameConstants.game.initialCameraZoom,
+                GameConstants.game.introZoomDurationMs,
+                "Sine.easeInOut"
+            )
         })
+        this.time.delayedCall(
+            GameConstants.game.introMoonViewDurationMs + GameConstants.game.introZoomDurationMs,
+            () => {
+                this.time.delayedCall(GameConstants.game.introBasePauseDurationMs, () => {
+                    this.introWalking = true
+                    this.player.setVisible(true)
+                    this.walkSound.play()
+                    this.time.delayedCall(GameConstants.game.introWalkOutDurationMs, () => {
+                        this.introWalking = false
+                        this.player.setVelocity(0, 0)
+                        this.walkSound.stop()
+                        this.time.delayedCall(
+                            GameConstants.game.introExitPauseDurationMs,
+                            () => this.finishNewGameIntro()
+                        )
+                    })
+                })
+            }
+        )
     }
 
     private finishNewGameIntro() {
