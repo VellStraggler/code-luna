@@ -16,11 +16,14 @@ type Direction = "up" | "down" | "left" | "right"
 export class MobileControls {
     private readonly pointers = new Map<number, Direction>()
     private readonly cleanup: (() => void)[] = []
+    private readonly buttons: HTMLButtonElement[] = []
 
     constructor() {
         for (const direction of ["up", "down", "left", "right"] as const) {
             const button = document.getElementById(`move-${direction}`) as HTMLButtonElement | null
             if (!button) continue
+            button.disabled = false
+            this.buttons.push(button)
             const down = (event: PointerEvent) => {
                 event.preventDefault()
                 this.pointers.set(event.pointerId, direction)
@@ -56,6 +59,11 @@ export class MobileControls {
 
     clear() {
         this.pointers.clear()
+    }
+
+    setDisabled(disabled: boolean) {
+        for (const button of this.buttons) button.disabled = disabled
+        if (disabled) this.clear()
     }
 
     destroy() {
@@ -132,6 +140,10 @@ export default class Controls {
         this.mobileControls.clear()
         this.scene.input.keyboard?.resetKeys()
         this.wasMoving = false
+    }
+
+    setMobileControlsDisabled(disabled: boolean) {
+        this.mobileControls.setDisabled(disabled)
     }
 
     private isTyping() {

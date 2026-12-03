@@ -24,7 +24,6 @@ export default class GUI {
 
     mainStats: MainStats
     public hud!: UIColumn
-    private quota: UIColumn | null = null
     private gameSpeedSlider: GameSpeedSlider | null = null
     private menuButton!: Phaser.GameObjects.Text
     private menuButtonElement!: HTMLButtonElement
@@ -163,6 +162,13 @@ export default class GUI {
 
     private initHud() {
         this.hud = new UIColumn(this.scene, TEXT_SPACING, TEXT_SPACING, true)
+        if (!this.scene.isSandbox) {
+            this.hud.addFormattedStatLine(() =>
+                `${GameConstants.text.gasQuotaLabel}: ${this.mainStats.gasToShip.toFixed(GameConstants.toolbar.statPrecision)}/${GameConstants.game.gasQuota}`,
+                GameConstants.ui.quotaFontSize
+            )
+        }
+        this.hud
             .addIconStatLine(
                 'icon-lunestone', 'x ', () => this.mainStats.getStone(),
                 0, GameConstants.ui.hudStatFontSize, undefined, undefined, GameConstants.ui.hudStatIconScale
@@ -179,14 +185,7 @@ export default class GUI {
             padding: { x: 10, y: 6 }
         }).setOrigin(1, 0).setScrollFactor(0).setDepth(GUI_DEPTH).setVisible(false)
         this.initMenuButton()
-        if (!this.scene.isSandbox) {
-            this.quota = new UIColumn(this.scene, this.menuButton.x - this.menuButton.width - TEXT_SPACING,
-                TEXT_SPACING, true, "right")
-                .addFormattedStatLine(() =>
-                    `${GameConstants.text.gasQuotaLabel}: ${this.mainStats.gasToShip.toFixed(GameConstants.toolbar.statPrecision)}/${GameConstants.game.gasQuota}`,
-                    GameConstants.ui.quotaFontSize
-                )
-        } else {
+        if (this.scene.isSandbox) {
             this.gameSpeedSlider = new GameSpeedSlider(this.scene, speed => this.scene.setGameSpeed(speed))
         }
         this.baseArrow = this.scene.add.graphics().setScrollFactor(0).setDepth(GUI_DEPTH - 1)
@@ -440,7 +439,6 @@ export default class GUI {
             this.baseMonitorDismissed = false
         }
         this.hud.update()
-        this.quota?.update()
         this.chatPanel.update()
         this.selectNotifierTarget()
         this.updateFactoryGUI()
@@ -993,7 +991,6 @@ export default class GUI {
     public getUILayer(): Phaser.GameObjects.Layer  {
         const uiLayer = this.scene.add.layer(this.hud.getAsGameObjects())
         uiLayer.add([
-            ...(this.quota?.getAsGameObjects() ?? []),
             ...(this.gameSpeedSlider?.getGameObjects() ?? []),
             this.menuButton, this.baseArrow, ...this.playerTools.getAsGameObjects()
         ])

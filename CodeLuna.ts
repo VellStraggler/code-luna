@@ -246,10 +246,9 @@ export default class MainScene extends Phaser.Scene {
         this.GUI.setPaused(true)
         this.player.setVisible(false)
         this.controls.clearInput()
+        this.controls.setMobileControlsDisabled(true)
         this.input.enabled = false
         this.player.setVelocity(0, 0)
-        const movementControls = document.getElementById("movement-controls")
-        if (movementControls) movementControls.hidden = true
 
         const camera = this.cameras.main
         camera.setZoom(GameConstants.game.minCameraZoom)
@@ -285,13 +284,12 @@ export default class MainScene extends Phaser.Scene {
         this.player.setVelocity(0, 0)
         this.player.setVisible(true)
         this.controls.clearInput()
+        this.controls.setMobileControlsDisabled(false)
         this.isIntro = false
         this.GUI.isSuppressed = false
         this.GUI.setPaused(false)
         this.GUI.selectToolbarItem(3)
         this.input.enabled = true
-        const movementControls = document.getElementById("movement-controls")
-        if (movementControls) movementControls.hidden = false
     }
 
     pauseGame(menu: "PauseMenu" | "QuotaMenu" = "PauseMenu") {

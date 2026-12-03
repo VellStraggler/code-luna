@@ -90,7 +90,10 @@ describe("walking sound", () => {
         describe("mobile movement controls", () => {
             function setup() {
                 const buttons = Object.fromEntries(["up", "down", "left", "right"].map(direction => {
-                    const button = Object.assign(new EventTarget(), { setPointerCapture: vi.fn() })
+                    const button = Object.assign(new EventTarget(), {
+                        disabled: false,
+                        setPointerCapture: vi.fn()
+                    })
                     return [`move-${direction}`, button]
                 }))
                 const media = new EventTarget()
@@ -143,6 +146,18 @@ describe("walking sound", () => {
                 controls.destroy()
                 pointer("down", "pointerdown", 3)
                 expect(controls.isPressed("down")).toBe(false)
+            })
+
+            it("disables buttons without hiding them and clears active touches", () => {
+                const { controls, buttons, pointer } = setup()
+                pointer("up", "pointerdown", 1)
+
+                controls.setDisabled(true)
+
+                expect(controls.isPressed("up")).toBe(false)
+                expect(Object.values(buttons).every(button => button.disabled)).toBe(true)
+                controls.setDisabled(false)
+                expect(Object.values(buttons).every(button => !button.disabled)).toBe(true)
             })
         })
     })
