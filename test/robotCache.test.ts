@@ -9,6 +9,7 @@ import MainStats from "../player/MainStats"
 import ModularRobot from "../bots/ModularRobot"
 import { BlockDefinition } from "../bots/parts-and-blocks/BlockDefinition"
 import { xy } from "../main/XY"
+import { RobotTeams } from "../main/RobotTeam"
 
 afterEach(() => {
     vi.restoreAllMocks()
@@ -150,6 +151,7 @@ describe("local game cache", () => {
         }
         scene.robots.robots = [{
             id: 12345,
+            team: RobotTeams.enemy,
             position: xy(80, 120),
             movingDirectionRadians: 0,
             hasMoved: false,
@@ -162,6 +164,7 @@ describe("local game cache", () => {
         const cache = new RobotCache(scene, vi.fn())
         cache.save()
         expect(JSON.parse(storage.getItem()!).robots[0].id).toBe(12345)
+        expect(JSON.parse(storage.getItem()!).robots[0].team).toBe(RobotTeams.enemy)
 
         const restoredBlock = {
             image: { setPosition: vi.fn(), body: { updateFromGameObject: vi.fn() } },
@@ -186,7 +189,7 @@ describe("local game cache", () => {
 
         expect(new RobotCache(restored, vi.fn()).load()).toBe(true)
         expect(createRobot).toHaveBeenCalledExactlyOnceWith(
-            restored, 80, 120, BlockDefinition.sleek, 12345
+            restored, 80, 120, BlockDefinition.sleek, 12345, RobotTeams.enemy
         )
         expect(restored.robots.robots[0].id).toBe(12345)
     })

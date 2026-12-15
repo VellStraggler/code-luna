@@ -1,9 +1,10 @@
 import * as Phaser from 'phaser'
-import GameConstants, { BOX_SHADOW_CORNER_OFFSET, F0, F1, HP_BAR_BG_COLOR, HP_BAR_DEPTH, HP_BAR_DISPLAY_TIME_MS, HP_BAR_FG_COLOR, HP_BG_HEIGHT, HP_BG_WIDTH, HP_FG_HEIGHT, HP_FG_WIDTH, HP_HALF_HEIGHT, HP_X_OFFSET, HP_Y_OFFSET, LASER_ENERGY_USE, SHADOW_DEPTH, SHADOW_OFFSET, STARTING_HEALTH, TELEPORT_RANGE, TWO_FRAME_ASSETS } from './constants.ts'
+import GameConstants, { BOX_SHADOW_CORNER_OFFSET, F0, F1, HP_BAR_BG_COLOR, HP_BAR_DEPTH, HP_BAR_DISPLAY_TIME_MS, HP_BAR_FG_COLOR, HP_BG_HEIGHT, HP_BG_WIDTH, HP_FG_HEIGHT, HP_FG_WIDTH, HP_HALF_HEIGHT, HP_X_OFFSET, HP_Y_OFFSET, LASER_ENERGY_USE, SHADOW_DEPTH, SHADOW_OFFSET, STARTING_HEALTH, TELEPORT_RANGE } from './constants.ts'
 import { xy, XY } from './XY.ts'
 import MainScene from '../CodeLuna.ts'
 import IGameFighter from '../bots/contracts/IGameFighter.ts'
 import MyColors from './MyColors.ts'
+import { ImageAssets, isAnimatedImageAsset } from './AssetManifest.ts'
 
 /** Provides a health bar and associated functionality. */
 export default class HPImage extends Phaser.Physics.Arcade.Image implements IGameFighter {
@@ -30,7 +31,9 @@ export default class HPImage extends Phaser.Physics.Arcade.Image implements IGam
         this.useBoxShadow = useBoxShadow
         
         if (hasShadow) {
-            this.shadow = scene.physics.add.image(x, y, useBoxShadow ? "boxShadow" : texture)
+            this.shadow = scene.physics.add.image(
+                x, y, useBoxShadow ? ImageAssets.other.boxShadow.key : texture
+            )
                 .setTint(MyColors.black)
                 .setAlpha(0.3)
                 .setDepth(SHADOW_DEPTH)
@@ -78,8 +81,10 @@ export default class HPImage extends Phaser.Physics.Arcade.Image implements IGam
             const offsetX = this.heldAppearance ? GameConstants.player.heldShadowOffset.x : 0
             const offsetY = this.heldAppearance ? GameConstants.player.heldShadowOffset.y : 0
             if (this.useBoxShadow) {
-                this.shadow.x = this.x + (shadowWidth - this.displayWidth) / 2 + BOX_SHADOW_CORNER_OFFSET.x + offsetX
-                this.shadow.y = this.y + (this.displayHeight - shadowHeight) / 2 + BOX_SHADOW_CORNER_OFFSET.y + offsetY
+                this.shadow.x = this.x + (shadowWidth - this.displayWidth) / 2 +
+                    BOX_SHADOW_CORNER_OFFSET.x + offsetX
+                this.shadow.y = this.y + (this.displayHeight - shadowHeight) / 2 +
+                    BOX_SHADOW_CORNER_OFFSET.y + offsetY
             } else {
                 this.shadow.x = this.x + SHADOW_OFFSET.x + offsetX
                 this.shadow.y = this.y + SHADOW_OFFSET.y + offsetY
@@ -222,7 +227,7 @@ export default class HPImage extends Phaser.Physics.Arcade.Image implements IGam
         if (animateFrame) {
             this.isFrameOne = !this.isFrameOne
         }
-        if (TWO_FRAME_ASSETS.includes(asset)) {
+        if (isAnimatedImageAsset(asset)) {
             if (this.isFrameOne) {
                 asset += F0 
             } else {

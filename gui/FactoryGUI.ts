@@ -177,11 +177,12 @@ export default class FactoryGUI {
     }
 
     private iconKey(definition: BlockDefinition | PartDefinition) {
-        return definition.assetKey + (definition.availableFrames > 1 ? F0 : "")
+        const key = definition instanceof PartDefinition ? definition.textureKey : definition.assetKey
+        return key + (definition.availableFrames > 1 ? F0 : "")
     }
 
     private displayName(definition: BlockDefinition | PartDefinition) {
-        return definition.assetKey.replace(/^block\/|^part-/, "").split("-")
+        return definition.assetKey.replace(/^block\/|^part\//, "").split("-")
             .map(word => word === "cpu" || word === "qr" ? word.toUpperCase() : word[0].toUpperCase() + word.slice(1))
             .join(" ")
     }

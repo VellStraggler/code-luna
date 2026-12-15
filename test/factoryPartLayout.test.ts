@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest"
-import GameConstants, { BLOCK_RES, Dirs } from "../main/constants"
+import GameConstants, { BLOCK_RES, Dirs, PART_NULL_NAME, PART_QR_NAME } from "../main/constants"
 import { xy } from "../main/XY"
 
 vi.mock("phaser", () => ({}))
@@ -46,6 +46,14 @@ function printParts(parts: PartDefinition[], partLimit = 4, selectedBlock: any =
 }
 
 describe("factory part layout", () => {
+    it("keeps the QR part's saved identity separate from its placeholder texture", () => {
+        expect(PartDefinition.partQR.assetKey).toBe(PART_QR_NAME)
+        expect(PartDefinition.partQR.textureKey).toBe(PART_NULL_NAME)
+        expect(PartDefinition.fromAssetKey(PART_QR_NAME)).toBe(PartDefinition.partQR)
+        expect(PartDefinition.fromAssetKey("part-qr")).toBe(PartDefinition.partQR)
+        expect(PartDefinition.fromAssetKey(PART_NULL_NAME)).toBe(PartDefinition.unknown)
+    })
+
     it("plays the print sound after printing", () => {
         const { result, playSpatialSound } = printParts([])
         expect(result).toBe(PrintStrings.success)

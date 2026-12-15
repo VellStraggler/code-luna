@@ -25,7 +25,7 @@ vi.mock("phaser", () => {
             this.x = x
             this.y = y
             this.texture = { key: texture }
-            this.width = this.height = texture === "boxShadow" ? 32 : 16
+            this.width = this.height = texture === "other/box-shadow" ? 32 : 16
         }
         get displayWidth() { return this.width * this.scaleX }
         get displayHeight() { return this.height * this.scaleY }
@@ -68,6 +68,7 @@ import GameConstants, {
 } from "../main/constants"
 import MyColors from "../main/MyColors"
 import { xy } from "../main/XY"
+import { ImageAssets } from "../main/AssetManifest"
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -139,8 +140,8 @@ describe("block shadows", () => {
         const block = new ModularBlock(scene, xy(), BlockDefinition.steel, { getPosition: () => xy(100, 200) } as any)
         block.dropResources()
         const [gas, stone] = scene.resourceDrops
-        expect(gas.image.texture.key).toBe("icon-cosmorite")
-        expect(stone.image.texture.key).toBe("icon-lunestone")
+        expect(gas.image.textureKey).toBe(ImageAssets.icons.cosmorite.key)
+        expect(stone.image.textureKey).toBe(ImageAssets.icons.lunestone.key)
         expect([gas.image.x, gas.image.y]).toEqual([92, 200])
         expect([stone.image.x, stone.image.y]).toEqual([108, 200])
         expect(gas.amount).toBeCloseTo(1.05)
@@ -156,7 +157,7 @@ describe("block shadows", () => {
         block.storedGas = 0
         block.dropResources()
         expect(scene.resourceDrops).toHaveLength(1)
-        expect(scene.resourceDrops[0].image.texture.key).toBe("icon-lunestone")
+        expect(scene.resourceDrops[0].image.textureKey).toBe(ImageAssets.icons.lunestone.key)
         expect([scene.resourceDrops[0].image.x, scene.resourceDrops[0].image.y]).toEqual([100, 200])
     })
 
@@ -176,12 +177,12 @@ describe("block shadows", () => {
         const { scene, shadows } = createScene()
         const block = new ModularBlock(scene, xy(), BlockDefinition.steel, { getPosition: () => xy(100, 200) } as any)
         const shadow = shadows[0]
-        expect(shadow.texture.key).toBe("boxShadow")
+        expect(shadow.texture.key).toBe(ImageAssets.other.boxShadow.key)
         expect(shadow.alpha).toBe(0.3)
         expect([shadow.x, shadow.y]).toEqual([108 + BOX_SHADOW_CORNER_OFFSET.x, 192 + BOX_SHADOW_CORNER_OFFSET.y])
         block.image.setPosition(120, 220)
         block.image.setTexture("aluminum")
-        expect(shadow.texture.key).toBe("boxShadow")
+        expect(shadow.texture.key).toBe(ImageAssets.other.boxShadow.key)
         expect([shadow.x, shadow.y]).toEqual([128 + BOX_SHADOW_CORNER_OFFSET.x, 212 + BOX_SHADOW_CORNER_OFFSET.y])
         block.image.setScale(2)
         expect([shadow.x, shadow.y]).toEqual([136 + BOX_SHADOW_CORNER_OFFSET.x, 204 + BOX_SHADOW_CORNER_OFFSET.y])
@@ -252,7 +253,7 @@ describe("block shadows", () => {
         tread.update()
 
         expect(setRotation).not.toHaveBeenCalled()
-        expect(images.some(image => image.texture.key === "wheel-chassis")).toBe(false)
+        expect(images.some(image => image.texture.key === ImageAssets.other.wheelChassis.key)).toBe(false)
     })
 })
 
@@ -353,7 +354,7 @@ describe("3D block visuals", () => {
 
         block.image.setScale(2)
         part.image.setPosition(104, 203)
-        part.image.setTexture("part-cpu")
+        part.image.setTexture(ImageAssets.parts.cpu.key)
         part.image.setRotation(Math.PI / 2)
         block.updateFreshness()
         expect(part.image.y).toBe(203)
@@ -362,7 +363,7 @@ describe("3D block visuals", () => {
         expect(visual.y - (part.image.y - block.image.y))
             .toBeCloseTo(visuals.top.parentContainer.y + visuals.top.y * visuals.top.parentContainer.scaleY)
         expect(visuals.top.parentContainer.scaleY).toBe(block.image.scaleY)
-        expect(visual.texture.key).toBe("part-cpu")
+        expect(visual.texture.key).toBe(ImageAssets.parts.cpu.key)
         expect(visual.rotation).toBe(Math.PI / 2)
 
         block.hp = block.maxHP / 2

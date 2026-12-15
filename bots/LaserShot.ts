@@ -5,6 +5,8 @@ import HPImage from "../main/HPImage";
 import IGameFighter from "./contracts/IGameFighter";
 import ModularRobot from "./ModularRobot";
 import MyColors from "../main/MyColors";
+import { SoundAssets } from "../main/AssetManifest"
+import { setDrawDepthFromY } from "../main/WorldDepth"
 
 /** By default the list of available enemies is all robots and
  * the position is that of a random robot. You may hit your own!
@@ -33,7 +35,8 @@ export default class LaserShot {
         // place it at the from-Object
         this.image = scene.add.rectangle(
             start.x, start.y, GameConstants.laser.width, GameConstants.laser.height, MyColors.red
-        ).setDepth(start.y)
+        )
+        setDrawDepthFromY(this.image, start.y)
         scene.robotVisualLayer.add(this.image)
         this.image.rotation = Math.atan2(this.vec.y, this.vec.x) + Math.PI / 2
 
@@ -68,7 +71,7 @@ export default class LaserShot {
             this.dead = true
         })
 
-        scene.playSpatialSound("laser", start)
+        scene.playSpatialSound(SoundAssets.laser, start)
         scene.lasers.push(this)
         this.update(0)
     }
@@ -76,7 +79,7 @@ export default class LaserShot {
     update(delta: number) {
         if(this.timeleft > 0 && !this.dead) {
             this.timeleft -= (delta/GameConstants.laser.secondsPerMillisecond)
-            if (this.image.depth !== this.image.y) this.image.setDepth(this.image.y)
+            setDrawDepthFromY(this.image)
         } else {
             this.dead = true
             this.image.destroy()

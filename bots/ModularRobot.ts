@@ -1,4 +1,4 @@
-import GameConstants, { BATTERY_SIZE, BLOCK_RES, BLOCK_WHEEL_NAME, DIRECTION_OFFSETS, ENERGY_MS_PER_WHEEL, FACTORY_BLOCK, GAS_MINE_RATE, generateId, LASER_ENERGY_USE, MINING_RATE_MS, PART_CPU_NAME, PART_DISH_NAME, PART_DRILL_NAME, PART_GUN_NAME, STONE_MINE_RATE, WELDER_PART } from "../main/constants";
+import GameConstants, { BATTERY_SIZE, BLOCK_RES, BLOCK_WHEEL_NAME, CAMERA_SCAN_ENERGY_USE, CAMERA_SCAN_RADIUS, DIRECTION_OFFSETS, ENERGY_MS_PER_WHEEL, FACTORY_BLOCK, GAS_MINE_RATE, generateId, LASER_ENERGY_USE, MINING_RATE_MS, PART_BATTERY_NAME, PART_CAMERA_NAME, PART_CPU_NAME, PART_DISH_NAME, PART_DRILL_NAME, PART_GUN_NAME, PART_TRANSMITTER_NAME, STONE_MINE_RATE, WELDER_PART } from "../main/constants";
 import ModularBlock from "./parts-and-blocks/ModularBlock";
 import { ModularPart } from "./parts-and-blocks/ModularPart";
 import { xy, XY } from "../main/XY";
@@ -24,6 +24,8 @@ import {
     proxyRelativePosition
 } from "../main/gameRules";
 import { copyRobotFunctions, mergeRobotFunctions } from "../main/RobotFunctions";
+import ScannedObject from "../main/ScannedObject";
+import { areHostileTeams, RobotTeams, type RobotTeam } from "../main/RobotTeam";
 
 function areBlocksAdjacent(first: ModularBlock, second: ModularBlock) {
     const dx = Math.abs(first.localPos.x - second.localPos.x)
@@ -38,6 +40,7 @@ function areBlocksAdjacent(first: ModularBlock, second: ModularBlock) {
 export default class ModularRobot implements IGameFighter{
     scene: MainScene
     readonly id: number;
+    team: RobotTeam
     public position: XY
     public proxyGlobalBlock: ModularBlock | null = null
     public blocks: ModularBlock[] = []
@@ -77,18 +80,23 @@ export default class ModularRobot implements IGameFighter{
     
     storageSpace = 0;
     get storedGas() {
-        return this.blocks.reduce((total, block) => total + block.storedGas, 0)
+        return this.team === RobotTeams.player
+            ? this.blocks.reduce((total, block) => total + block.storedGas, 0)
+            : 0
     }
     set storedGas(amount: number) {
         this.setStoredResource("storedGas", amount)
     }
     get storedStone() {
-        return this.blocks.reduce((total, block) => total + block.storedStone, 0)
+        return this.team === RobotTeams.player
+            ? this.blocks.reduce((total, block) => total + block.storedStone, 0)
+            : 0
     }
     set storedStone(amount: number) {
         this.setStoredResource("storedStone", amount)
     }
     getFreeStorage() {
+        if (this.team !== RobotTeams.player) return 0
         return this.blocks.reduce((total, block) => total + Math.max(
             0, block.blockType.storage - block.storedGas - block.storedStone
         ), 0)
@@ -98,10 +106,11 @@ export default class ModularRobot implements IGameFighter{
     canSend = false; canReceive = false;
 
     /* use create(...) or createFromBlock(...) instead **/
-    private constructor(scene: MainScene, position: XY, id?: number) {
+    private constructor(scene: MainScene, position: XY, id?: number, team: RobotTeam = RobotTeams.player) {
         this.scene = scene
         this.id = generateId(id)
         this.position = position
+        this.team = team
     }
 
     static create(
@@ -109,9 +118,10 @@ export default class ModularRobot implements IGameFighter{
         x: number,
         y: number,
         blocktype: BlockDefinition = BlockDefinition.sleek,
-        id?: number
+        id?: number,
+        team: RobotTeam = RobotTeams.player
     ) {
-        let newRobot = new this(scene, xy(x,y), id)
+        let newRobot = new this(scene, xy(x,y), id, team)
         newRobot.addBlock(BlockBuilder.new(scene, xy(), blocktype, newRobot))
         newRobot.addEnemyCollider(scene.player)
         return newRobot
@@ -124,7 +134,7 @@ export default class ModularRobot implements IGameFighter{
     private static createFromBlocks(scene: MainScene, blocks: ModularBlock[]) {
         const anchor = blocks[0]
         const offset = anchor.localPos
-        let newRobot = new this(scene, xy(anchor.image.x, anchor.image.y))
+        let newRobot = new this(scene, xy(anchor.image.x, anchor.image.y), undefined, anchor.robot.team)
         newRobot.movingDirectionRadians = anchor.robot.movingDirectionRadians
         newRobot.hasMoved = anchor.robot.hasMoved
         if (blocks.some(block => block.modularParts.some(part => part.assetKey === PART_CPU_NAME))) {
@@ -252,12 +262,25 @@ export default class ModularRobot implements IGameFighter{
         }
         this.reload()
         if (!this.hasCpu()) {
-            this.program?.cancel()
-            this.functions = null
+            this.stopAfterCpuDisconnect()
         }
     }
 
+    private stopAfterCpuDisconnect() {
+        this.program?.cancel()
+        this.functions = null
+        this.goal = null
+        this.stopDrilling()
+        this.wheels.forEach(wheel => wheel.deactivate())
+        for (const block of this.blocks) block.image.setVelocity(0, 0)
+        this.scene.updateRobotSounds?.()
+    }
+
     private setStoredResource(resource: "storedGas" | "storedStone", total: number) {
+        if (this.team !== RobotTeams.player) {
+            for (const block of this.blocks) block[resource] = 0
+            return
+        }
         const current = this.blocks.reduce((sum, block) => sum + block[resource], 0)
         if (total < 0 && current <= 0) this.scene.cancelAction()
         let change = Math.max(0, total) - current
@@ -301,7 +324,8 @@ export default class ModularRobot implements IGameFighter{
     }
 
     canShoot() {
-        return (this.guns.length > 0 && this.hasCpu() && this.storedGas - LASER_ENERGY_USE >= 0)
+        return this.guns.length > 0 && this.hasCpu() &&
+            (this.team !== RobotTeams.player || this.storedGas >= LASER_ENERGY_USE)
     }
 
     canMove() {
@@ -318,6 +342,10 @@ export default class ModularRobot implements IGameFighter{
     }
 
     useEnergy(energyAmount: number) {
+        if (this.team !== RobotTeams.player) {
+            this.storedGas = 0
+            return
+        }
         this.storedGas -= energyAmount
         if (this.storedGas < 0) {
             this.storedGas = 0
@@ -358,17 +386,17 @@ export default class ModularRobot implements IGameFighter{
                 case(BLOCK_WHEEL_NAME):
                     this.wheelCount = 1 * count
                     break
-                case('part-battery'):
+                case(PART_BATTERY_NAME):
                     this.maxCharge = BATTERY_SIZE * count
                     break
-                case('part-cpu'):
+                case(PART_CPU_NAME):
                     this.cores = count
                     break
                 case(PART_DRILL_NAME):
                     break
                 case(PART_GUN_NAME):
                     break
-                case('part-radio-transmitter'):
+                case(PART_TRANSMITTER_NAME):
                     this.canSend = true
                     break
                 case(PART_DISH_NAME):
@@ -546,6 +574,10 @@ export default class ModularRobot implements IGameFighter{
     }
 
     public update(delta: number) {
+        if (this.team !== RobotTeams.player) {
+            this.storedGas = 0
+            this.storedStone = 0
+        }
         if (this.recycleEnclosedWelders()) this.reload()
         if(this.proxyGlobalBlock != null) {
             if(this.proxyGlobalBlock.image.body == undefined) {
@@ -636,7 +668,9 @@ export default class ModularRobot implements IGameFighter{
     }
 
     get isDriving() {
-        return this.goal !== null && this.storedGas > 0 && this.maxSpeed > 0
+        return this.goal !== null &&
+            (this.team !== RobotTeams.player || this.storedGas > 0) &&
+            this.maxSpeed > 0
     }
 
     moveToGoal() {
@@ -709,6 +743,92 @@ export default class ModularRobot implements IGameFighter{
         return this.latestDrillPart != null
     }
 
+    hasCamera(): boolean {
+        return this.parts.some(part => part.assetKey === PART_CAMERA_NAME)
+    }
+
+    canScan(): boolean {
+        return this.team !== RobotTeams.player ||
+            (this.hasCamera() && this.storedGas >= CAMERA_SCAN_ENERGY_USE)
+    }
+
+    scan(): ScannedObject[] {
+        const camera = this.parts.find(part =>
+            part.assetKey === PART_CAMERA_NAME &&
+            part.image.active && part.image.visible && part.image.body?.enable
+        )
+        if ((this.team === RobotTeams.player && !camera) || !this.canScan()) {
+            this.scene.cancelAction()
+            return []
+        }
+        if (this.team === RobotTeams.player) this.useEnergy(CAMERA_SCAN_ENERGY_USE)
+        const center = camera?.image.getPosition() ?? this.getPosition()
+        return this.scene.scanArea(center, this).filter(object =>
+            (object.x - center.x) ** 2 + (object.y - center.y) ** 2 <= CAMERA_SCAN_RADIUS ** 2
+        )
+    }
+
+    moveTo(x: number, y: number) {
+        this.setGoal(xy(x, y))
+    }
+
+    stop() {
+        this.goal = null
+        this.wheels.forEach(wheel => wheel.deactivate())
+        for (const block of this.blocks) block.image.setVelocity(0, 0)
+    }
+
+    isAtWorldEdge() {
+        const bounds = this.scene.worldCircle
+        if (!bounds) return false
+        return Math.hypot(
+            this.position.x - bounds.x,
+            this.position.y - bounds.y
+        ) >= bounds.radius - BLOCK_RES
+    }
+
+    getNearestHostile(): ScannedObject | null {
+        const position = this.getPosition()
+        const inRange = (target: XY) =>
+            (target.x - position.x) ** 2 + (target.y - position.y) ** 2 <= CAMERA_SCAN_RADIUS ** 2
+
+        if (this.team === RobotTeams.enemy && areHostileTeams(this.team, RobotTeams.player)) {
+            const playerPosition = this.scene.player.getPosition()
+            if (inRange(playerPosition)) {
+                return new ScannedObject("player", playerPosition.x, playerPosition.y)
+            }
+        }
+
+        let nearest: ScannedObject | null = null
+        let nearestDistance = Infinity
+        for (const robot of this.scene.robots.robots) {
+            if (robot === this || !areHostileTeams(this.team, robot.team)) continue
+            const target = robot.getPosition()
+            const distance = (target.x - position.x) ** 2 + (target.y - position.y) ** 2
+            if (distance <= CAMERA_SCAN_RADIUS ** 2 && distance < nearestDistance) {
+                nearest = new ScannedObject("robot", target.x, target.y)
+                nearestDistance = distance
+            }
+        }
+        return nearest
+    }
+
+    getUnavailableActions(): string[] {
+        const available = {
+            print: this.canCreate,
+            shoot: this.guns.length > 0,
+            weld: this.parts.some(part => part.assetKey === WELDER_PART),
+            move: this.canMove(),
+            mine: this.hasDrill(),
+            scan: this.hasCamera(),
+            "run code": this.hasCpu(),
+            send: this.canSend,
+            receive: this.canReceive,
+            chat: this.hasDish()
+        }
+        return GameConstants.robotCapabilities.filter(action => !available[action])
+    }
+
     hasDish(): boolean {
         return this.parts.some(part => part.assetKey === PART_DISH_NAME)
     }
@@ -750,15 +870,20 @@ export default class ModularRobot implements IGameFighter{
 
     public mine(delta:number) {
         const contact = this.getTouchingDrill()
-        if (contact && canContinueMining(
+        if (contact && (this.team !== RobotTeams.player || canContinueMining(
             this.storedStone + this.storedGas,
             this.storageSpace,
             this.getFreeStorage(),
             this.isDrilling
-        )) {
+        ))) {
             const { drill, site } = contact
-            const minedAmount = Math.min((MINING_RATE_MS * delta)/1000, this.getFreeStorage(),
-                Math.max(0, this.storageSpace - this.storedStone - this.storedGas))
+            const minedAmount = this.team !== RobotTeams.player
+                ? (MINING_RATE_MS * delta) / 1000
+                : Math.min(
+                    (MINING_RATE_MS * delta) / 1000,
+                    this.getFreeStorage(),
+                    Math.max(0, this.storageSpace - this.storedStone - this.storedGas)
+                )
             if (minedAmount > 1e-9) {
                 this.miningBlocked = false
                 this.latestDrillPart?.deactivate()
@@ -791,7 +916,10 @@ export default class ModularRobot implements IGameFighter{
         const newRobot = ModularRobot.create(
             this.scene,
             newX ?? sourcePosition.x,
-            newY ?? sourcePosition.y
+            newY ?? sourcePosition.y,
+            BlockDefinition.sleek,
+            undefined,
+            this.team
         )
 
         for (const block of this.blocks) {
@@ -807,6 +935,10 @@ export default class ModularRobot implements IGameFighter{
     /** Adds a block using an offset in this robot's local grid. */
     public addBlock(block:ModularBlock) {
         block.robot = this
+        if (this.team !== RobotTeams.player) {
+            block.storedGas = 0
+            block.storedStone = 0
+        }
         block.image.setPosition(
             this.position.x + block.localPos.x,
             this.position.y + block.localPos.y
@@ -847,7 +979,9 @@ export default class ModularRobot implements IGameFighter{
     }
 
     public setGoal(goalPosition: XY) {
-        if (!this.canMove() || this.storedGas <= 0) this.scene.cancelAction()
+        if (!this.canMove() || (this.team === RobotTeams.player && this.storedGas <= 0)) {
+            this.scene.cancelAction()
+        }
         this.goal = goalPosition
         this.timeIdle = 0
         const proxy = this.proxyGlobalBlock
@@ -860,7 +994,7 @@ export default class ModularRobot implements IGameFighter{
     }
     
     private stepToPosition(targetPosition: XY) {
-        if (this.storedGas != 0) {
+        if (this.team !== RobotTeams.player || this.storedGas != 0) {
 
             this.wheels.forEach((wheel) => wheel.activate())
 
@@ -880,6 +1014,7 @@ export default class ModularRobot implements IGameFighter{
     }
 
     public getMeterRange() {
+        if (this.team !== RobotTeams.player) return 0
         if (this.storedGas <= 0 || this.maxSpeed <= 0) return 0
         const drivingEnergyPerSecond = this.getCalculatedEnergyUse(true)
         const speedMetersPerSecond = this.maxSpeed / BLOCK_RES

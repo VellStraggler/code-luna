@@ -3,6 +3,8 @@ import GameConstants, { WINDOW, WINDOW_HALF } from "./constants"
 import MyColors from "./MyColors"
 import RobotCache from "./RobotCache"
 import { addMenuButton, addMenuTitle } from "./MenuUI"
+import { ImageAssets } from "./AssetManifest"
+import { loadImageAsset } from "./AssetLoader"
 
 const SUN_RADIUS = 80
 const SUN_TRAVEL_MS = 5000
@@ -49,8 +51,8 @@ export default class MainMenu extends Phaser.Scene {
     }
 
     preload() {
-        this.load.image("moon", `${import.meta.env.BASE_URL}assets/moon.png`)
-        this.load.image("earth", `${import.meta.env.BASE_URL}assets/earth.png`)
+        loadImageAsset(this.load, import.meta.env.BASE_URL, ImageAssets.other.moon)
+        loadImageAsset(this.load, import.meta.env.BASE_URL, ImageAssets.other.earth)
     }
 
     create() {
@@ -70,7 +72,7 @@ export default class MainMenu extends Phaser.Scene {
         const moon = this.add.image(
             WINDOW_HALF.x + (MOON_TEXTURE_SIZE / 2 - MOON_TEXTURE_CENTER_X) * MOON_TEXTURE_SCALE,
             MOON_Y + (MOON_TEXTURE_SIZE / 2 - MOON_TEXTURE_CENTER_Y) * MOON_TEXTURE_SCALE,
-            "moon"
+            ImageAssets.other.moon.key
         ).setScale(MOON_TEXTURE_SCALE)
         this.add.circle(WINDOW_HALF.x, MOON_Y, MOON_EDGE_RADIUS, MyColors.black, 0)
             .setStrokeStyle(MOON_EDGE_STROKE_WIDTH, MyColors.black)
@@ -79,7 +81,7 @@ export default class MainMenu extends Phaser.Scene {
         )
         const planetX = WINDOW.x * 0.8
         const planetY = WINDOW_HALF.y + BUTTON_HEIGHT
-        this.earth = this.add.image(planetX, planetY, "earth")
+        this.earth = this.add.image(planetX, planetY, ImageAssets.other.earth.key)
             .setDisplaySize(PLANET_RADIUS * 2, PLANET_RADIUS * 2)
         this.add.circle(planetX, planetY, PLANET_RADIUS, MyColors.black, 0)
             .setStrokeStyle(EARTH_EDGE_STROKE_WIDTH, MyColors.black)
@@ -146,7 +148,8 @@ export default class MainMenu extends Phaser.Scene {
         const earthBrightness = Math.round(255 * brightness)
         this.earth.setTint((earthBrightness << 16) | (earthBrightness << 8) | earthBrightness)
         if (visible) {
-            this.moonShadow.x = WINDOW_HALF.x + SHADOW_X_OFFSET * (1 - 2 * this.sunElapsed / SUN_TRAVEL_MS)
+            this.moonShadow.x = WINDOW_HALF.x +
+                SHADOW_X_OFFSET * (1 - 2 * this.sunElapsed / SUN_TRAVEL_MS)
             this.moonShadow.y = MOON_Y - SHADOW_Y_OFFSET
             if (this.moonShadow.radius !== SHADOW_RADIUS) this.moonShadow.setRadius(SHADOW_RADIUS)
         } else {

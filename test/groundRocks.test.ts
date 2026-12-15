@@ -18,6 +18,7 @@ import { randomizeGroundTiles } from "../main/GroundTiles"
 import { type CircularWorldBounds } from "../main/WorldBoundary"
 import { randomMineralPosition, startingPositions } from "../main/WorldLayout"
 import GameConstants, { BASE_POS } from "../main/constants"
+import { ImageAssets } from "../main/AssetManifest"
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -36,6 +37,7 @@ function createGround(debug = false, circle?: CircularWorldBounds) {
     const player = { takeDamage: vi.fn() }
     const scene: any = {
         player,
+        cancelPlayerMovement: vi.fn(),
         robots: {},
         addWorldObject: vi.fn(),
         physics: { add: { staticGroup: vi.fn(() => group), collider: vi.fn() }, overlap: vi.fn(() => false) }
@@ -66,7 +68,7 @@ describe("ground rocks", () => {
             expect(rock.x + 32).toBeLessThanOrEqual(1000)
             expect(rock.y - 32).toBeGreaterThanOrEqual(-1000)
             expect(rock.y + 32).toBeLessThanOrEqual(1000)
-            expect(rock.key).toBe("rocks-tile-overlay")
+            expect(rock.key).toBe(ImageAssets.other.rocksTileOverlay.key)
             expect(rock.depth).toBe(-99)
         }
     })
@@ -212,10 +214,12 @@ describe("ground rocks", () => {
         expect(scene.physics.overlap).toHaveBeenCalledExactlyOnceWith(player, group)
         expect(random).toHaveBeenCalledOnce()
         expect(player.takeDamage).toHaveBeenCalledExactlyOnceWith(2)
+        expect(scene.cancelPlayerMovement).toHaveBeenCalledOnce()
 
         random.mockReturnValue(0.1)
         damagePlayerOnGroundRocks(scene, group as any, true, 20)
         expect(player.takeDamage).toHaveBeenCalledTimes(1)
+        expect(scene.cancelPlayerMovement).toHaveBeenCalledOnce()
     })
 
     it("does not roll or damage the player while idle, off rocks, or on a zero-duration frame", () => {
@@ -227,6 +231,7 @@ describe("ground rocks", () => {
         expect(scene.physics.overlap).toHaveBeenCalledOnce()
         expect(random).not.toHaveBeenCalled()
         expect(player.takeDamage).not.toHaveBeenCalled()
+        expect(scene.cancelPlayerMovement).not.toHaveBeenCalled()
     })
 
     it("changes the layout when the seed changes", () => {

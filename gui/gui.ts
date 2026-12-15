@@ -12,9 +12,11 @@ import FactoryGUI from "./FactoryGUI"
 import { PlayerState } from "../player/Player"
 import Handbook from "./Handbook"
 import RobotChatPanel from "./RobotChatPanel"
-import UIStatLine from "../ui-components/StatMessage"
+import UIStatLine, { UIFormattedStatLine, UITextLine } from "../ui-components/StatMessage"
 import { getAcceleratedHoldBatch, isStorageCapacityReached } from "../main/gameRules"
 import GameSpeedSlider from "../main/GameSpeedSlider"
+import { ImageAssets, SoundAssets } from "../main/AssetManifest"
+import { RobotTeams } from "../main/RobotTeam"
 
 type RobotResource = "storedStone" | "storedGas"
 type NotifierTarget = CpuPart | FactoryBlock
@@ -56,6 +58,10 @@ export default class GUI {
     private monitorPanels: HTMLDivElement[] = []
     private baseMonitorContent!: HTMLDivElement
     private robotStatsContent!: HTMLDivElement
+    private robotUnavailableContent!: HTMLDivElement
+    private robotCapacityStat!: UIStatLine
+    private robotUnavailableLines: { action: string, line: UITextLine }[] = []
+    private unavailableRobotActionsList: string[] = []
     private launchAmountLabel!: HTMLDivElement
     private readonly robotStatValues = new Map<string, HTMLElement>()
     private monitorOpen = false
@@ -68,6 +74,8 @@ export default class GUI {
     private notifierTarget: NotifierTarget | null = null
     public clickMeOutline: Phaser.GameObjects.Rectangle
     private monitorCloseButton!: Phaser.GameObjects.Text
+    private conversionOverlay!: HTMLDivElement
+    private convertButton!: HTMLButtonElement
     private robotFunctionEditor: RobotFunctionEditor
     private factoryGUI: FactoryGUI
     private factoryOfGUI: FactoryBlock | null = null
@@ -170,11 +178,11 @@ export default class GUI {
         }
         this.hud
             .addIconStatLine(
-                'icon-lunestone', 'x ', () => this.mainStats.getStone(),
+                ImageAssets.icons.lunestone.key, 'x ', () => this.mainStats.getStone(),
                 0, GameConstants.ui.hudStatFontSize, undefined, undefined, GameConstants.ui.hudStatIconScale
             )
             .addIconStatLine(
-                'icon-refined-cosmorite', 'x ', () => this.mainStats.getGas(),
+                ImageAssets.icons.refinedCosmorite.key, 'x ', () => this.mainStats.getGas(),
                 0, GameConstants.ui.hudStatFontSize, undefined, undefined, GameConstants.ui.hudStatIconScale
             )
         this.menuButton = this.scene.add.text(WINDOW.x - TEXT_SPACING, TEXT_SPACING, "Menu", {
@@ -269,7 +277,6 @@ export default class GUI {
         this.messageOpenRobotGUI.setInteractive({ useHandCursor: true }).setDepth(GUI_DEPTH).on('pointerdown', (
             _pointer: Phaser.Input.Pointer, _x: number, _y: number, event: Phaser.Types.Input.EventData
         ) => {
-            if (!this.canOpenMonitor()) return
             event.stopPropagation()
             if (this.baseGUI.isVisible || this.factoryGUI.isVisible) return
             const cpu = this.cpuOfGUI
@@ -304,7 +311,6 @@ export default class GUI {
             .on("pointerdown", (
                 _pointer: Phaser.Input.Pointer, _x: number, _y: number, event: Phaser.Types.Input.EventData
             ) => {
-                if (!this.canOpenMonitor()) return
                 event.stopPropagation()
                 if (this.baseGUI.isVisible || !this.factoryOfGUI?.isNearPlayer()) return
                 this.factoryOfGUI.guiState = GuiState.open
@@ -326,13 +332,8 @@ export default class GUI {
         this.factoryOutline.setPosition(HIDE_POS.x, HIDE_POS.y).setVisible(false)
     }
 
-    private canOpenMonitor() {
-        const state = this.scene.player.playerState
-        return state === PlayerState.holdingNothing || state === PlayerState.holdingHandbook
-    }
-
     private selectNotifierTarget() {
-        if (this.baseGUI.isVisible || !this.canOpenMonitor()) {
+        if (this.baseGUI.isVisible) {
             this.notifierTarget = null
             return
         }
@@ -385,8 +386,7 @@ export default class GUI {
         }
         this.factoryOfGUI = closest
         this.factoryGUI.setFactory(closest)
-        if (!closest || this.baseGUI.isVisible || this.robotGUI.isVisible ||
-            !this.canOpenMonitor()) {
+        if (!closest || this.baseGUI.isVisible || this.robotGUI.isVisible) {
             if (closest) closest.guiState = GuiState.closed
             this.hideFactoryNotifier()
             this.toggleFactoryGUI(false)
@@ -453,8 +453,12 @@ export default class GUI {
             `${GameConstants.text.launchGasLabel}: ${this.mainStats.getGas().toFixed(GameConstants.toolbar.statPrecision)}\n` +
             `${GameConstants.text.launchPayloadLabel}: [${this.launchAmount.toFixed(GameConstants.toolbar.statPrecision)}]`
         )
+        this.unavailableRobotActionsList = this.robotOfCPU?.getUnavailableActions() ?? []
         this.robotStatsGUI.update()
-        const capacity = this.robotStatsGUI.list[this.robotStatsGUI.list.length - 1]
+        for (const { action, line } of this.robotUnavailableLines) {
+            line.setVisibility(this.unavailableRobotActionsList.includes(action))
+        }
+        const capacity = this.robotCapacityStat
         const robot = this.robotOfCPU
         const full = !!robot && isStorageCapacityReached(
             robot.storedStone + robot.storedGas,
@@ -464,7 +468,10 @@ export default class GUI {
             capacity.setColors(MyColors.clear, full ? MyColors.darkRed : MyColors.white)
         }
         this.updateHTMLMonitorContent()
-        if (this.robotGUI.isVisible) this.robotFunctionEditor.position(this.monitorScreens[0])
+        if (this.robotGUI.isVisible && this.robotOfCPU?.team === RobotTeams.player) {
+            this.robotFunctionEditor.position(this.monitorScreens[0])
+        }
+        this.updateConversionOverlay()
         this.updateBaseArrow()
         this.updateHandbookMonitorLayer()
     }
@@ -478,8 +485,7 @@ export default class GUI {
         this.scene.player.closestCPU = cpu ?? null
         if (previousCpu && previousCpu !== cpu) previousCpu.guiState = GuiState.closed
 
-        if (!cpu || this.baseGUI.isVisible || this.factoryGUI.isVisible ||
-            !this.canOpenMonitor()) {
+        if (!cpu || this.baseGUI.isVisible || this.factoryGUI.isVisible) {
             if (cpu) cpu.guiState = GuiState.closed
             this.hideCpuNotifier()
             this.toggleRobotGUI(false)
@@ -535,6 +541,8 @@ export default class GUI {
         style.textContent = `
             .html-monitor { font-size:${GameConstants.ui.defaultFontSize}px; }
             .html-monitor-panel { position:absolute;box-sizing:border-box;padding:${GUI_MARGIN}px;background:${MyColors.toCssHex(MyColors.green)}99;border:2px solid ${MyColors.toCssHex(MyColors.white)};overflow:hidden; }
+            .monitor-convert-overlay { position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:${MyColors.toCssHex(MyColors.green)}99;z-index:2; }
+            .monitor-convert-button { padding:8px 12px;background:${MyColors.toCssHex(MyColors.darkGreen)};border:2px solid ${MyColors.toCssHex(MyColors.white)};font-weight:bold;cursor:pointer; }
             .html-monitor button { color:${MyColors.toCssHex(MyColors.white)};font:inherit; }
             .html-monitor .monitor-launch { margin-top:10px; }
             .html-monitor .monitor-launch-row { display:flex;gap:6px;align-items:center;margin-top:5px; }
@@ -621,7 +629,14 @@ export default class GUI {
             screen.setVisible(!factoryOpen || index === 0)
             if (factoryOpen && index !== 0) continue
             const size = sizes[index]
-            const height = Math.max(size.y, (columns[index]?.latestY ?? 0) + GUI_MARGIN)
+            const robotMonitorHeight = Math.max(
+                GUI_SIZE.y,
+                this.robotGUI.latestY + GUI_MARGIN,
+                this.robotStatsGUI.latestY + GUI_MARGIN
+            )
+            const height = this.robotGUI.isVisible
+                ? robotMonitorHeight
+                : Math.max(size.y, (columns[index]?.latestY ?? 0) + GUI_MARGIN)
             screen.setPosition(width, topPadding).setSize(size.x, height)
             this.guiRects[index].setSize(size.x, height)
             screenHeight = Math.max(screenHeight, height)
@@ -680,15 +695,15 @@ export default class GUI {
             true,
             "right"
         )
-            .addIconButton("laserTool", () => this.scene.player.toggleHoldingGun())
-            .addIconButton("weldTool", () => this.scene.player.toggleHoldingWelder())
+            .addIconButton(ImageAssets.tools.laser.key, () => this.scene.player.toggleHoldingGun())
+            .addIconButton(ImageAssets.tools.welder.key, () => this.scene.player.toggleHoldingWelder())
             .addIconButton(FACTORY_BLOCK, () => this.scene.player.toggleHoldingFactoryBlock())
-            .addIconButton("closedBook", () => {
+            .addIconButton(ImageAssets.other.closedBook.key, () => {
                 this.scene.player.playerState = PlayerState.holdingHandbook
-                this.scene.sound.play("select")
+                this.scene.sound.play(SoundAssets.select)
                 this.handbook.setVisible(true)
                 this.bringBookForward()
-                this.playerTools.iconButtons[3].setIcon("openBook")
+                this.playerTools.iconButtons[3].setIcon(ImageAssets.other.openBook.key)
                 return true
             }, false, () => {
                 if (this.handbook.isVisible) this.closeBook()
@@ -699,12 +714,10 @@ export default class GUI {
         this.robotGUI = new UIColumn(this.scene, GUI_MARGIN, GUI_MARGIN, false)
         this.robotStatsGUI = new UIColumn(this.scene, GUI_MARGIN, GUI_MARGIN, false)
             .addTextLine(GameConstants.text.storageLabel)
-        this.addRobotResourceRow("storedStone", "icon-lunestone")
-        this.addRobotResourceRow("storedGas", "icon-refined-cosmorite")
+        this.addRobotResourceRow("storedStone", ImageAssets.icons.lunestone.key)
+        this.addRobotResourceRow("storedGas", ImageAssets.icons.refinedCosmorite.key)
         this.robotStatsGUI
-            .addIconStatLine('part-battery', GameConstants.text.resourcePrefix, () => this.robotOfCPU?.getCalculatedEnergyUse())
-            .addTextLine(GameConstants.text.blocksLabel)
-            .addStatLine(" ", () => String(this.robotOfCPU?.blocks.length ?? 0))
+            .addIconStatLine(ImageAssets.parts.battery.key, GameConstants.text.resourcePrefix, () => this.robotOfCPU?.getCalculatedEnergyUse())
             .addTextLine(GameConstants.text.meterRangeLabel)
             .addStatLine(" ", () => this.robotOfCPU?.getMeterRange())
             .addTextLine(GameConstants.text.capacityLabel)
@@ -714,6 +727,22 @@ export default class GUI {
                 return `${stored.toFixed(GameConstants.toolbar.statPrecision)}/${(robot?.storageSpace ?? 0).toFixed(GameConstants.toolbar.statPrecision)}`
             })
             .setFontSize(12, GUI_SECONDARY_SIZE.x - GUI_MARGIN * 2)
+        const capacity = this.robotStatsGUI.list.at(-1)
+        if (capacity instanceof UIStatLine) this.robotCapacityStat = capacity
+        for (const action of GameConstants.robotCapabilities) {
+            this.robotStatsGUI.addFormattedStatLine(
+                () => this.unavailableRobotActionsList.includes(action)
+                    ? GameConstants.text.unavailableAbility(action)
+                    : "",
+                12
+            )
+            const line = this.robotStatsGUI.list.at(-1)
+            if (line instanceof UIFormattedStatLine) {
+                line.textObject.setColor(MyColors.toCssHex(MyColors.darkRed))
+                this.robotUnavailableLines.push({ action, line })
+            }
+        }
+
     }
 
     private initHTMLMonitorContent() {
@@ -758,19 +787,39 @@ export default class GUI {
         launch.append(gas, payload, row)
         this.baseMonitorContent.append(launch)
         this.monitorPanels[0].append(this.baseMonitorContent)
+        this.conversionOverlay = document.createElement("div")
+        this.conversionOverlay.className = "monitor-convert-overlay"
+        this.convertButton = document.createElement("button")
+        this.convertButton.type = "button"
+        this.convertButton.className = "monitor-convert-button"
+        this.convertButton.textContent = GameConstants.text.convertRobot
+        this.convertButton.addEventListener("pointerdown", event => event.stopPropagation())
+        this.convertButton.addEventListener("click", event => {
+            event.stopPropagation()
+            const robot = this.robotOfCPU
+            if (!this.robotGUI.isVisible || !robot || robot.team === RobotTeams.player) return
+            robot.team = RobotTeams.player
+            this.updateConversionOverlay()
+            this.robotFunctionEditor.setVisible(true)
+            this.robotFunctionEditor.position(this.monitorScreens[0])
+        })
+        this.conversionOverlay.append(this.convertButton)
+        this.monitorPanels[0].append(this.conversionOverlay)
 
         this.robotStatsContent = document.createElement("div")
         this.robotStatsContent.className = "monitor-stats"
         this.appendHTMLStat(this.robotStatsContent, GameConstants.text.storageLabel)
-        this.appendHTMLResourceRow("storedStone", "icon-lunestone")
-        this.appendHTMLResourceRow("storedGas", "icon-refined-cosmorite")
+        this.appendHTMLResourceRow("storedStone", ImageAssets.icons.lunestone.key)
+        this.appendHTMLResourceRow("storedGas", ImageAssets.icons.refinedCosmorite.key)
         this.addHTMLStatValue("energy", GameConstants.text.resourcePrefix)
-        this.appendHTMLStat(this.robotStatsContent, GameConstants.text.blocksLabel)
-        this.addHTMLStatValue("blocks", "")
         this.appendHTMLStat(this.robotStatsContent, GameConstants.text.meterRangeLabel)
         this.addHTMLStatValue("range", "")
         this.appendHTMLStat(this.robotStatsContent, GameConstants.text.capacityLabel)
         this.addHTMLStatValue("capacity", "")
+        this.robotUnavailableContent = document.createElement("div")
+        this.robotUnavailableContent.style.color = MyColors.toCssHex(MyColors.darkRed)
+        this.robotUnavailableContent.style.whiteSpace = "pre-line"
+        this.robotStatsContent.append(this.robotUnavailableContent)
         this.monitorPanels[1].append(this.robotStatsContent)
     }
 
@@ -841,7 +890,6 @@ export default class GUI {
         setValue("storedStone", (robot?.storedStone ?? 0).toFixed(GameConstants.toolbar.statPrecision))
         setValue("storedGas", (robot?.storedGas ?? 0).toFixed(GameConstants.toolbar.statPrecision))
         setValue("energy", (robot?.getCalculatedEnergyUse() ?? 0).toFixed(GameConstants.toolbar.statPrecision))
-        setValue("blocks", String(robot?.blocks.length ?? 0))
         setValue("range", (robot?.getMeterRange() ?? 0).toFixed(GameConstants.toolbar.statPrecision))
         const stored = robot ? robot.storedStone + robot.storedGas : 0
         setValue("capacity", `${stored.toFixed(GameConstants.toolbar.statPrecision)}/${(robot?.storageSpace ?? 0).toFixed(GameConstants.toolbar.statPrecision)}`)
@@ -851,15 +899,23 @@ export default class GUI {
                 ? MyColors.toCssHex(MyColors.darkRed)
                 : MyColors.toCssHex(MyColors.white)
         }
+        this.robotUnavailableContent.textContent = this.unavailableRobotActions()
         const gasLabel = this.baseMonitorContent.querySelector<HTMLElement>("[data-launch-gas]")
         if (gasLabel) {
             gasLabel.textContent =
                 `${GameConstants.text.launchGasLabel}: ${this.mainStats.getGas().toFixed(GameConstants.toolbar.statPrecision)}`
         }
+
         if (this.launchAmountLabel) {
             this.launchAmountLabel.textContent =
                 `${GameConstants.text.launchPayloadLabel}: [${this.launchAmount.toFixed(GameConstants.toolbar.statPrecision)}]`
         }
+    }
+
+    private unavailableRobotActions() {
+        return this.unavailableRobotActionsList
+            .map(action => GameConstants.text.unavailableAbility(action))
+            .join("\n")
     }
 
     private addRobotResourceRow(resource: RobotResource, icon: string) {
@@ -1052,23 +1108,25 @@ export default class GUI {
         this.monitorContainer.setDepth(GUI_DEPTH + 3)
         this.updateHandbookMonitorLayer()
         if (this.robotGUI.isVisible) {
-            this.robotFunctionEditor.setVisible(true)
+            this.robotFunctionEditor.setVisible(this.robotOfCPU?.team === RobotTeams.player)
             this.robotFunctionEditor.setBelowHandbook(this.handbookInFront)
-            this.robotFunctionEditor.position(this.monitorScreens[0])
+            if (this.robotOfCPU?.team === RobotTeams.player) {
+                this.robotFunctionEditor.position(this.monitorScreens[0])
+            }
         }
     }
 
     public closeBook() {
         this.handbook.setVisible(false)
         const bookButton = this.playerTools.iconButtons[3]
-        bookButton.setIcon("closedBook")
+        bookButton.setIcon(ImageAssets.other.closedBook.key)
         if (this.scene.player.playerState === PlayerState.holdingHandbook) {
             this.scene.player.playerState = PlayerState.holdingNothing
         }
         const wasSelected = bookButton.selected
         bookButton.deselect()
         if (wasSelected && !this.playerTools.iconButtons.some(button => button.selected)) {
-            this.scene.sound.play("deselect")
+            this.scene.sound.play(SoundAssets.deselect)
         }
         this.bringMonitorForward()
     }
@@ -1124,7 +1182,9 @@ export default class GUI {
         this.mainStats.incGas(-(amount + GameConstants.game.launchGasCost))
         this.launchAmount = 0
         const bounds = this.scene.playerBase.getBounds()
-        const rocket = this.scene.add.image(bounds.left + bounds.width / 4, bounds.top, "rocket")
+        const rocket = this.scene.add.image(
+            bounds.left + bounds.width / 4, bounds.top, ImageAssets.other.rocket.key
+        )
         this.scene.addWorldObject(rocket)
         this.launchCountdown.hidden = false
         this.launchCountdown.style.transform = "translate(-50%, -50%)"
@@ -1203,11 +1263,14 @@ export default class GUI {
         return this.factoryGUI.isVisible
     }
 
+    get isMonitorOpen() {
+        return this.robotGUI.isVisible
+    }
+
     private toggleFactoryGUI(visible: boolean) {
         if (visible && this.baseGUI.isVisible) return
         if (this.factoryGUI.isVisible === visible) return
         if (visible) {
-            if (this.scene.player.playerState !== PlayerState.holdingHandbook) this.playerTools.deselectButtons()
             this.bringMonitorForward()
             const cpu = this.cpuOfGUI
             if (cpu) cpu.guiState = GuiState.closed
@@ -1233,7 +1296,6 @@ export default class GUI {
         if (visible) {
             this.robotGUI.setVisibility(false)
             this.robotStatsGUI.setVisibility(false)
-            if (this.scene.player.playerState !== PlayerState.holdingHandbook) this.playerTools.deselectButtons()
             this.bringMonitorForward()
         }
         this.baseGUI.setVisibility(visible)
@@ -1245,7 +1307,6 @@ export default class GUI {
         if(this.robotGUI.isVisible == visible) return
         if (visible) {
             this.baseGUI.setVisibility(false)
-            if (this.scene.player.playerState !== PlayerState.holdingHandbook) this.playerTools.deselectButtons()
             this.bringMonitorForward()
         }
         this.robotGUI.setVisibility(visible)
@@ -1263,6 +1324,16 @@ export default class GUI {
         this.robotFunctionEditor.setRobot(this.robotOfCPU)
         if (this.robotGUI.isVisible) this.robotFunctionEditor.position(this.monitorScreens[0])
         this.robotFunctionEditor.setBelowHandbook(this.robotGUI.isVisible && this.handbookInFront)
-        this.robotFunctionEditor.setVisible(this.robotGUI.isVisible)
+        this.robotFunctionEditor.setVisible(
+            this.robotGUI.isVisible && this.robotOfCPU?.team === RobotTeams.player
+        )
+        this.updateConversionOverlay()
+    }
+
+    private updateConversionOverlay() {
+        const visible = this.robotGUI.isVisible &&
+            this.robotOfCPU !== null &&
+            this.robotOfCPU.team !== RobotTeams.player
+        this.conversionOverlay.style.display = visible ? "flex" : "none"
     }
 }

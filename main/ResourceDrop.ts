@@ -2,9 +2,15 @@ import * as Phaser from "phaser"
 import type MainScene from "../CodeLuna"
 import type Player from "../player/Player"
 import { BLOCK_DEPTH, BLOCK_RES, RESOURCE_DROP_ATTRACT_RANGE_METERS, RESOURCE_DROP_SPEED } from "./constants"
+import { ImageAssets } from "./AssetManifest"
+import WorldImage from "./WorldImage"
+
+export type ResourceDropTexture =
+    | typeof ImageAssets.icons.cosmorite.key
+    | typeof ImageAssets.icons.lunestone.key
 
 export default class ResourceDrop {
-    readonly image: Phaser.GameObjects.Image
+    readonly image: WorldImage
     private x: number
     private y: number
     private elapsed = 0
@@ -13,16 +19,15 @@ export default class ResourceDrop {
         private scene: MainScene,
         x: number,
         y: number,
-        private texture: "icon-cosmorite" | "icon-lunestone",
+        private texture: ResourceDropTexture,
         readonly amount: number
     ) {
         this.x = x
         this.y = y
-        this.image = scene.add.image(x, y, texture)
+        this.image = new WorldImage(scene, x, y, texture)
             .setScale(0.75)
             .setDepth(BLOCK_DEPTH + 1)
-        scene.uiCamera.ignore(this.image)
-        scene.addWorldObject(this.image)
+        this.image.ignoreCamera(scene.uiCamera)
     }
 
     update(delta: number, player: Player, collect: (texture: string, amount: number) => void) {

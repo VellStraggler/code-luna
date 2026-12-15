@@ -7,6 +7,8 @@ import { BLOCK_RES, PIXELS_PER_METER, PLAYER_GRAB_RANGE_METERS } from "./constan
 import GameGeometry from "./GameGeometry"
 import type HPImage from "./HPImage"
 import { xy } from "./XY"
+import { SoundAssets } from "./AssetManifest"
+import { RobotTeams } from "./RobotTeam"
 
 export function weldAtPointer(scene: MainScene, source: HPImage, pointer: Phaser.Input.Pointer) {
     console.log(source.getPosition() + " as player, clicked at: " + pointer.worldX + ", " + pointer.worldY)
@@ -42,7 +44,7 @@ export function weldAtPointer(scene: MainScene, source: HPImage, pointer: Phaser
         const block = nearestBlocks[0]
         if (block.hp < block.maxHP && block.image.getBounds().contains(clickPosition.x, clickPosition.y)) {
             block.resetHP()
-            scene.playSpatialSound("weld", block.image.getPosition())
+            scene.playSpatialSound(SoundAssets.weld, block.image.getPosition())
         } else scene.cancelAction()
     } else scene.cancelAction()
 }
@@ -56,9 +58,9 @@ export function summonFactoryBlock(scene: MainScene, source: HPImage, pointer: P
         scene.mainStats.incStone(-1)
         const x = Math.round(pointer.worldX / BLOCK_RES) * BLOCK_RES
         const y = Math.round(pointer.worldY / BLOCK_RES) * BLOCK_RES
-        scene.robots.push(ModularRobot.create(scene, x, y, BlockDefinition.factory)
+        scene.robots.push(ModularRobot.create(scene, x, y, BlockDefinition.factory, undefined, RobotTeams.player)
             .addEnemyCollider(scene.player))
-        scene.playSpatialSound("place", xy(x, y))
+        scene.playSpatialSound(SoundAssets.place, xy(x, y))
     } else scene.cancelAction()
 }
 

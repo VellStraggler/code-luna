@@ -8,6 +8,7 @@ import GameConstants, { BLOCK_RES, Dirs } from "./constants"
 import { isRectangleInsideCircle } from "./WorldBoundary"
 import { xy } from "./XY"
 import PythonFunctions, { isProgramSnapshot, type ProgramSnapshot } from "./PythonFunctions"
+import { RobotTeams, type RobotTeam } from "./RobotTeam"
 
 type Point = { x: number, y: number }
 // Keep these saved field names so existing local saves remain readable.
@@ -22,8 +23,12 @@ type SavedBlock = {
 }
 type SavedRobot = {
     id?: number
+    team?: RobotTeam
     position: Point, direction: number, hasMoved: boolean, proxy: number,
-    blocks: SavedBlock[], functions: { name: string, body: string, expanded: boolean }[] | null
+    blocks: SavedBlock[],
+    functions: {
+        name: string, body: string, expanded: boolean, parameters?: string[]
+    }[] | null
     goal?: Point | null
     program?: ProgramSnapshot | null
 }
@@ -59,12 +64,17 @@ function validSave(value: any): value is Save {
         !finite(value.mainStats.gasToShip) || value.mainStats.gasToShip < 0)) return false
     return value.robots.every((robot: any) =>
         robot && point(robot.position) && finite(robot.direction) && typeof robot.hasMoved === "boolean" &&
+        (robot.team === undefined || Object.values(RobotTeams).includes(robot.team)) &&
         Array.isArray(robot.blocks) && robot.blocks.length > 0 &&
         Number.isInteger(robot.proxy) && robot.proxy >= 0 && robot.proxy < robot.blocks.length &&
         (robot.goal === undefined || robot.goal === null || point(robot.goal)) &&
         (robot.program === undefined || robot.program === null || isProgramSnapshot(robot.program)) &&
         (robot.functions === null || (Array.isArray(robot.functions) && robot.functions.every((fn: any) =>
-            fn && typeof fn.name === "string" && typeof fn.body === "string" && typeof fn.expanded === "boolean"))) &&
+            fn && typeof fn.name === "string" && typeof fn.body === "string" &&
+            typeof fn.expanded === "boolean" &&
+            (fn.parameters === undefined ||
+                (Array.isArray(fn.parameters) && fn.parameters.every((parameter: unknown) =>
+                    typeof parameter === "string" && /^[A-Za-z_]\w*$/.test(parameter))))))) &&
         robot.blocks.every((block: any) =>
             block && blockType(block.type) && point(block.position) &&
             finite(block.hp) && block.hp > 0 && finite(block.cosmorite) && block.cosmorite >= 0 &&
@@ -133,7 +143,8 @@ export default class RobotCache {
             for (const saved of save.robots) {
                 const first = saved.blocks[0]
                 const robot = ModularRobot.create(
-                    this.scene, saved.position.x, saved.position.y, BlockDefinition.fromAssetKey(first.type), saved.id
+                    this.scene, saved.position.x, saved.position.y, BlockDefinition.fromAssetKey(first.type),
+                    saved.id, saved.team ?? RobotTeams.player
                 )
                 restored.push(robot)
                 robot.movingDirectionRadians = saved.direction
@@ -154,8 +165,8 @@ export default class RobotCache {
                         added.localPos = xy(part.position.x, part.position.y)
                         added.image.setRotation(part.rotation)
                     }
-                    block.storedGas = data.cosmorite
-                    block.storedStone = data.lunestone
+                    block.storedGas = robot.team === RobotTeams.player ? data.cosmorite : 0
+                    block.storedStone = robot.team === RobotTeams.player ? data.lunestone : 0
                     block.hp = data.hp
                     block.createdAt = this.scene.time.now - data.age
                     if (block instanceof FactoryBlock && data.factory) {
@@ -253,19 +264,22 @@ export default class RobotCache {
                 mineralSites: this.scene.mineSites.map(site => ({ x: site.x, y: site.y })),
                 robots: robots.map(robot => ({
                     id: robot.id,
+                    team: robot.team,
                     position: { x: robot.position.x, y: robot.position.y },
                     direction: robot.movingDirectionRadians,
                     hasMoved: robot.hasMoved,
                     proxy: Math.max(0, robot.blocks.indexOf(robot.proxyGlobalBlock!)),
                     goal: robot.goal ? { x: robot.goal.x, y: robot.goal.y } : null,
                     program: robot.program?.snapshot() ?? null,
-                    functions: robot.functions?.map(({ name, body, expanded }) => ({ name, body, expanded })) ?? null,
+                    functions: robot.functions?.map(({ name, body, expanded, parameters }) => ({
+                        name, body, expanded, ...(parameters ? { parameters: [...parameters] } : {})
+                    })) ?? null,
                     blocks: robot.blocks.map(block => ({
                         type: block.blockType.assetKey,
                         position: { x: block.localPos.x, y: block.localPos.y },
                         hp: block.hp,
-                        cosmorite: block.storedGas,
-                        lunestone: block.storedStone,
+                        cosmorite: robot.team === RobotTeams.player ? block.storedGas : 0,
+                        lunestone: robot.team === RobotTeams.player ? block.storedStone : 0,
                         age: Math.max(0, this.scene.time.now - block.createdAt),
                         printedBy: block.printedBy ? references.get(block.printedBy) ?? null : null,
                         parts: block.modularParts.map(part => ({

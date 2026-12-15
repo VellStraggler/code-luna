@@ -7,6 +7,7 @@ vi.mock("../main/RobotCache", () => ({
 
 import MainMenu from "../main/MainMenu"
 import RobotCache from "../main/RobotCache"
+import { ImageAssets } from "../main/AssetManifest"
 import { WINDOW, WINDOW_HALF } from "../main/constants"
 import MyColors from "../main/MyColors"
 
@@ -22,6 +23,7 @@ function createMenu(summary: { gasToShip: number, robots: number } | null) {
     const labels: string[] = []
     const texts: any[] = []
     const circles: any[] = []
+    const graphics: any[] = []
     const images: any[] = []
     const movementControls = { hidden: false }
     vi.stubGlobal("document", { getElementById: () => movementControls })
@@ -77,26 +79,49 @@ function createMenu(summary: { gasToShip: number, robots: number } | null) {
                 }
                 buttons.push(button)
                 return button
+            },
+            graphics: () => {
+                const graphic: any = {
+                    arcs: [],
+                    circles: [],
+                    clear() { this.arcs = []; this.circles = []; return this },
+                    fillStyle(color: number, alpha: number) {
+                        this.color = color
+                        this.alpha = alpha
+                        return this
+                    },
+                    beginPath() { return this },
+                    arc(...args: number[]) { this.arcs.push(args); return this },
+                    closePath() { return this },
+                    fillPath() { return this },
+                    fillCircle(...args: number[]) { this.circles.push(args); return this }
+                }
+                graphics.push(graphic)
+                return graphic
             }
         },
         load: { image: vi.fn(), audio: vi.fn() }
     })
     menu.create()
-    return { menu: menu as any, buttons, labels, texts, circles, images, movementControls, start }
+    return { menu: menu as any, buttons, labels, texts, circles, graphics, images, movementControls, start }
 }
 
 describe("main menu", () => {
-    it("loads the moon asset and preserves its visible size and shadow opacity", () => {
+    it("loads the moon asset and draws its original circular shadow", () => {
         const { menu, images, circles } = createMenu(null)
         menu.preload()
         menu.create()
-        const moon = images.find(image => image.texture === "moon")
-        const earth = images.find(image => image.texture === "earth")
+        const moon = images.find(image => image.texture === ImageAssets.other.moon.key)
+        const earth = images.find(image => image.texture === ImageAssets.other.earth.key)
         const shadow = circles.find(circle => circle.alpha === 0.8)
         const visibleDiameter = ((224 - 32) + (221 - 29)) / 2 * moon.scale
 
-        expect(menu.load.image).toHaveBeenCalledWith("moon", `${import.meta.env.BASE_URL}assets/moon.png`)
-        expect(menu.load.image).toHaveBeenCalledWith("earth", `${import.meta.env.BASE_URL}assets/earth.png`)
+        expect(menu.load.image).toHaveBeenCalledWith(
+            ImageAssets.other.moon.key, `${import.meta.env.BASE_URL}assets/other/moon.png`
+        )
+        expect(menu.load.image).toHaveBeenCalledWith(
+            ImageAssets.other.earth.key, `${import.meta.env.BASE_URL}assets/other/earth.png`
+        )
         expect(visibleDiameter).toBeCloseTo(WINDOW.x)
         expect(moon.x + ((32 + 224) / 2 - 128) * moon.scale).toBeCloseTo(WINDOW_HALF.x)
         expect(moon.y + ((29 + 221) / 2 - 128) * moon.scale)
@@ -128,6 +153,13 @@ describe("main menu", () => {
         expect(circles.some(circle => circle.color === 0x888888 || circle.color === MyColors.blue)).toBe(false)
         expect(shadow.color).toBe(MyColors.black)
         expect(shadow.alpha).toBe(0.8)
+        const moonRadius = moonOutline.radius - moonOutline.strokeWidth / 2
+        const shadowRadius = moonRadius * 0.9
+        const yOffset = (moonRadius - shadowRadius) / 2
+        const xOffset = Math.sqrt((moonRadius - shadowRadius) ** 2 - yOffset ** 2)
+        expect(shadow.radius).toBeCloseTo(shadowRadius)
+        expect(shadow.x).toBeCloseTo(WINDOW_HALF.x + xOffset)
+        expect(shadow.y).toBeCloseTo(moonOutline.y - yOffset)
     })
 
     it("places the studio credit at the bottom right", () => {
@@ -167,7 +199,7 @@ describe("main menu", () => {
     it("moves the larger sun fully through both screen edges without popping into view", () => {
         const { menu, circles, images, movementControls } = createMenu(null)
         const sun = circles.find(circle => circle.color === MyColors.white && circle.radius === 80)
-        const earth = images.find(image => image.texture === "earth")
+        const earth = images.find(image => image.texture === ImageAssets.other.earth.key)
         const earthX = earth.x
         expect(movementControls.hidden).toBe(true)
         expect(sun.radius).toBe(80)
@@ -205,7 +237,7 @@ describe("main menu", () => {
 
     it("darkens the planet on contact and restores it as the sun leaves", () => {
         const { menu, circles, images } = createMenu(null)
-        const earth = images.find(image => image.texture === "earth")
+        const earth = images.find(image => image.texture === ImageAssets.other.earth.key)
         const sun = circles.find(circle => circle.color === MyColors.white && circle.radius === 80)
         const offset = (distance: number) => Math.sqrt(distance ** 2 - (earth.y - sun.y) ** 2)
         const timeAt = (x: number) => (x + sun.radius) / (WINDOW.x + 2 * sun.radius) * 5000
@@ -233,87 +265,33 @@ describe("main menu", () => {
         expect(earth.tint).toBe(0xffffff)
     })
 
-    it("keeps the moon's top edge and moves its contained shadow opposite the sun", () => {
+    it("moves and expands the original circular shadow through the moon's phases", () => {
         const { menu, circles } = createMenu(null)
         const outline = circles.find(circle => circle.strokeWidth === 11)
-        const moon = { x: outline.x, y: outline.y, radius: outline.radius - outline.strokeWidth / 2 }
+        const moonRadius = outline.radius - outline.strokeWidth / 2
         const shadow = circles.find(circle => circle.alpha === 0.8)
-        expect(moon.y - moon.radius).toBeGreaterThan(WINDOW.y - WINDOW.y * 0.4)
-        expect(shadow.radius).toBeLessThan(moon.radius)
-        expect(shadow.y).toBeLessThan(moon.y)
-        const expectVisibleContact = (side: -1 | 1) => {
-            const dx = shadow.x - moon.x
-            const dy = shadow.y - moon.y
-            const distance = Math.hypot(dx, dy)
-            expect(distance + shadow.radius).toBeCloseTo(moon.radius)
-            const contactX = moon.x + moon.radius * dx / distance
-            const contactY = moon.y + moon.radius * dy / distance
-            expect((contactX - moon.x) * side).toBeGreaterThan(0)
-            expect(contactX).toBeGreaterThan(0)
-            expect(contactX).toBeLessThan(WINDOW.x)
-            expect(contactY).toBeGreaterThan(0)
-            expect(contactY).toBeLessThan(WINDOW.y)
-        }
-        expectVisibleContact(1)
-        const startX = shadow.x
-        const startY = shadow.y
-        const startRadius = shadow.radius
-        menu.update(100, 100)
-        expect(shadow.x).toBeLessThan(startX)
-        menu.update(2500, 2400)
-        expect(shadow.x).toBe(moon.x)
-        expect(shadow.y).toBe(startY)
-        expect(shadow.radius).toBe(startRadius)
-        expect(Math.hypot(shadow.x - moon.x, shadow.y - moon.y) + shadow.radius)
-            .toBeLessThan(moon.radius)
-        menu.update(4500, 2000)
-        expect(shadow.x - shadow.radius).toBeGreaterThan(moon.x - moon.radius)
-        const nearLeftX = shadow.x
-        menu.update(4900, 400)
-        expect(shadow.x).toBeLessThan(nearLeftX)
-        menu.update(5000, 100)
-        expectVisibleContact(-1)
-        const leftX = shadow.x
-        menu.update(6250, 1250)
-        expect(shadow.x).toBeCloseTo((leftX + moon.x) / 2)
-        expect(shadow.y).toBeCloseTo((startY + moon.y) / 2)
-        expect(shadow.radius).toBeCloseTo((startRadius + moon.radius) / 2)
-        expectVisibleContact(-1)
-        menu.update(7500, 1250)
-        expect(shadow.x).toBe(moon.x)
-        expect(shadow.y).toBe(moon.y)
-        expect(shadow.radius).toBe(moon.radius)
-        menu.update(8750, 1250)
-        expect(shadow.x).toBeCloseTo((startX + moon.x) / 2)
-        expect(shadow.y).toBeCloseTo((startY + moon.y) / 2)
-        expect(shadow.radius).toBeCloseTo((startRadius + moon.radius) / 2)
-        expectVisibleContact(1)
-        menu.update(9999, 1249)
-        expect(shadow.x).toBeCloseTo(startX, 1)
-        menu.update(10000, 1)
-        expectVisibleContact(1)
-        expect(shadow.y).toBe(startY)
-        expect(shadow.radius).toBe(startRadius)
-        menu.update(10100, 100)
-        expect(shadow.x).toBeLessThan(startX)
-    })
+        const shadowRadius = moonRadius * 0.9
+        const yOffset = (moonRadius - shadowRadius) / 2
+        const xOffset = Math.sqrt((moonRadius - shadowRadius) ** 2 - yOffset ** 2)
+        expect(outline.y - moonRadius).toBeGreaterThan(WINDOW.y - WINDOW.y * 0.4)
+        expect(shadow.radius).toBeCloseTo(shadowRadius)
+        expect(shadow.x).toBeCloseTo(WINDOW_HALF.x + xOffset)
+        expect(shadow.y).toBeCloseTo(outline.y - yOffset)
 
-    it("eases the shadow's expansion and contraction independently", () => {
-        const { menu, circles } = createMenu(null)
-        const outline = circles.find(circle => circle.strokeWidth === 11)
-        const moon = { x: outline.x, y: outline.y, radius: outline.radius - outline.strokeWidth / 2 }
-        const shadow = circles.find(circle => circle.alpha === 0.8)
-        const startX = shadow.x
-        const startRadius = shadow.radius
-        const check = (time: number, xFraction: number, radiusFraction: number) => {
-            menu.update(time, time - (menu.sunElapsed as number))
-            expect(shadow.x).toBeCloseTo(moon.x + (startX - moon.x) * xFraction)
-            expect(shadow.radius).toBeCloseTo(startRadius + (moon.radius - startRadius) * radiusFraction)
-        }
-        check(5625, -0.84375, 0.15625)
-        check(6875, -0.15625, 0.84375)
-        check(8125, 0.15625, 0.84375)
-        check(9375, 0.84375, 0.15625)
+        menu.update(2500, 2500)
+        expect(shadow.x).toBeCloseTo(WINDOW_HALF.x)
+        expect(shadow.y).toBeCloseTo(outline.y - yOffset)
+        expect(shadow.radius).toBeCloseTo(shadowRadius)
+
+        menu.update(5000, 2500)
+        expect(shadow.x).toBeCloseTo(WINDOW_HALF.x - xOffset)
+        expect(shadow.y).toBeCloseTo(outline.y - yOffset)
+        expect(shadow.radius).toBeCloseTo(shadowRadius)
+
+        menu.update(7500, 2500)
+        expect(shadow.x).toBeCloseTo(WINDOW_HALF.x)
+        expect(shadow.y).toBeCloseTo(outline.y)
+        expect(shadow.radius).toBeCloseTo(moonRadius)
     })
 
     it("shows saved progress without loading assets and continues without clearing", () => {

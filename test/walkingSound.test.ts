@@ -4,17 +4,25 @@ vi.mock("phaser", () => ({}))
 vi.mock("../player/Player", () => ({ PlayerState: {} }))
 
 import Controls, { MobileControls } from "../player/Controls"
+import MovementReleaseLock from "../player/MovementReleaseLock"
 
 function createControls() {
     const controls: any = Object.create(Controls.prototype)
     const keys = { up: false, down: false, left: false, right: false, typing: false }
     controls.wasMoving = false
+    controls.movementReleaseLock = new MovementReleaseLock()
+    controls.physicallyHeldMovementKeys = new Set()
     controls.isTyping = () => keys.typing
     controls.upPressed = () => keys.up
     controls.downPressed = () => keys.down
     controls.leftPressed = () => keys.left
     controls.rightPressed = () => keys.right
-    controls.scene = { animateScene: false, walkSound: { play: vi.fn(), stop: vi.fn() } }
+    controls.scene = {
+        animateScene: false,
+        walkSound: { play: vi.fn(), stop: vi.fn() },
+        input: { keyboard: { resetKeys: vi.fn() } }
+    }
+    controls.mobileControls = { clear: vi.fn(), hasPressed: () => false }
     controls.player = { setVelocity: vi.fn(), setAnimatedTexture: vi.fn() }
     return { controls, keys, sound: controls.scene.walkSound }
 }
@@ -72,9 +80,43 @@ describe("walking sound", () => {
         expect(sound.play).toHaveBeenCalledTimes(2)
     })
 
+    it("stops movement and clears held inputs when movement is cancelled", () => {
+        const { controls, keys, sound } = createControls()
+        keys.up = true
+        controls.updateMovement(100)
+
+        controls.clearInput()
+
+        expect(controls.player.setVelocity).toHaveBeenLastCalledWith(0, 0)
+        expect(controls.scene.input.keyboard.resetKeys).toHaveBeenCalledOnce()
+        expect(controls.mobileControls.clear).toHaveBeenCalledOnce()
+        expect(sound.stop).toHaveBeenCalledOnce()
+        expect(controls.wasMoving).toBe(false)
+    })
+
+    it("blocks held keyboard and touch movement after damage until every input is released", () => {
+        const { controls, keys } = createControls()
+        controls.physicallyHeldMovementKeys.add("KeyW")
+        controls.mobileControls.hasPressed = () => true
+        controls.requireMovementRelease()
+        keys.up = true
+
+        expect(controls.updateMovement(100)).toBe(false)
+        controls.physicallyHeldMovementKeys.clear()
+        keys.up = false
+        controls.releaseMovementLockIfClear()
+        expect(controls.updateMovement(100)).toBe(false)
+
+        controls.mobileControls.hasPressed = () => false
+        controls.releaseMovementLockIfClear()
+        keys.up = true
+        expect(controls.updateMovement(100)).toBe(true)
+    })
+
     describe("mobile movement", () => {
         it("uses touch directions alongside keyboard input for movement", () => {
             const controls: any = Object.create(Controls.prototype)
+            controls.movementReleaseLock = new MovementReleaseLock()
             controls.cursors = { up: { isDown: false }, down: { isDown: false }, left: { isDown: false }, right: { isDown: false } }
             controls.controls = { up: { isDown: false }, down: { isDown: false }, left: { isDown: false }, right: { isDown: true } }
             controls.mobileControls = { isPressed: (direction: string) => direction === "up" }

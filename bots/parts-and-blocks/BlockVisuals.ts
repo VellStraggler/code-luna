@@ -2,6 +2,7 @@ import type * as Phaser from "phaser"
 import type MainScene from "../../CodeLuna"
 import type HPImage from "../../main/HPImage"
 import MyColors from "../../main/MyColors"
+import { setDrawDepthFromY } from "../../main/WorldDepth"
 
 const FRONT_HEIGHT_SCALE = 0.4
 
@@ -54,7 +55,7 @@ export default class BlockVisuals {
 
     sync() {
         const source = this.source
-        if (this.layer.depth !== source.y) this.layer.setDepth(source.y)
+        setDrawDepthFromY(this.layer, source.y)
         let partOffsetY = 0
         if (this.front && this.top && this.frontContainer && this.topContainer) {
             const sin = Math.abs(Math.sin(source.rotation))

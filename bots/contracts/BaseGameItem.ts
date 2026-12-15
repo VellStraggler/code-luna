@@ -13,13 +13,15 @@ export default class BaseGameItem implements IGameItem {
     rotation: number;
     scene: MainScene
     assetKey: string
+    textureKey: string
     isActive: boolean = true
     
     constructor(
         scene: MainScene, 
         image: HPImage,
         assetKey: string,
-        maxFrames: number
+        maxFrames: number,
+        textureKey: string = assetKey
     ) {
         this.id = generateId();
         this.rotation = 0
@@ -28,6 +30,7 @@ export default class BaseGameItem implements IGameItem {
         this.maxFrame = maxFrames
         this.image = image
         this.assetKey = assetKey
+        this.textureKey = textureKey
         
         scene.addWorldObject(this.image)
 
@@ -71,9 +74,9 @@ export default class BaseGameItem implements IGameItem {
 
     getFrameName() {
         if (this.maxFrame > 0) {
-            return this.assetKey + "-f" + String(this.currentFrame)
+            return this.textureKey + "-f" + String(this.currentFrame)
         }
-        return this.assetKey
+        return this.textureKey
     }
 
     update() {

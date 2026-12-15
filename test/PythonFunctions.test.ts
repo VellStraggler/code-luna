@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest"
 import type ModularRobot from "../bots/ModularRobot"
 import type MainScene from "../CodeLuna"
 import PythonFunctions from "../main/PythonFunctions"
+import ScannedObject from "../main/ScannedObject"
 
 function runProgram(hasDish: boolean, source: string, id = 0) {
     const chat = {
@@ -18,6 +19,25 @@ function runProgram(hasDish: boolean, source: string, id = 0) {
 }
 
 describe("robot chat commands", () => {
+    it("passes declared user-function parameters into the function body", () => {
+        const chat = { print: vi.fn(), getText: vi.fn() }
+        const robot = { hasDish: () => true }
+        const program = new PythonFunctions(
+            { chat } as unknown as MainScene,
+            robot as unknown as ModularRobot
+        )
+        const error = vi.fn()
+        program.run([
+            { name: "main", body: "moveDirection(30)" },
+            { name: "moveDirection", parameters: ["degrees"], body: "print(degrees)" }
+        ], "main", error)
+
+        program.update(16)
+
+        expect(chat.print).toHaveBeenCalledExactlyOnceWith("30")
+        expect(error).not.toHaveBeenCalled()
+    })
+
     it("blocks reading and writing without a receiving dish", () => {
         const write = runProgram(false, 'print("hello")')
         expect(write.error).toContain("receiving dish")
@@ -26,6 +46,49 @@ describe("robot chat commands", () => {
         const read = runProgram(false, "getChatText()")
         expect(read.error).toContain("receiving dish")
         expect(read.chat.getText).not.toHaveBeenCalled()
+    })
+
+    describe("robot camera scanning", () => {
+        it("returns named objects usable by property access and replays scans from snapshots", () => {
+            const found = [
+                new ScannedObject("block/steel", 15, 25),
+                new ScannedObject("part/camera", 20, 30)
+            ]
+            const chat = { print: vi.fn(), getText: vi.fn() }
+            const robot = { hasDish: () => true, scan: vi.fn(() => found) }
+            const program = new PythonFunctions(
+                { chat } as unknown as MainScene,
+                robot as unknown as ModularRobot
+            )
+            const error = vi.fn()
+            program.run([{
+                name: "main",
+                body: "objects = scan()\nwait(1)\nindex = 0\nwhile index < len(objects):\n    print(objects[index].name)\n    index = index + 1"
+            }], "main", error)
+            program.update(16)
+
+            const saved = JSON.parse(JSON.stringify(program.snapshot()))
+            expect(saved.results).toEqual([{
+                name: "scan",
+                value: [
+                    { name: "block/steel", x: 15, y: 25 },
+                    { name: "part/camera", x: 20, y: 30 }
+                ]
+            }])
+            const restoredChat = { print: vi.fn(), getText: vi.fn() }
+            const restoredRobot = { hasDish: () => true, scan: vi.fn(() => []) }
+            const restored = new PythonFunctions(
+                { chat: restoredChat } as unknown as MainScene,
+                restoredRobot as unknown as ModularRobot
+            )
+            restored.restore(saved, error)
+            for (let index = 0; index < 5; index++) restored.update(1000)
+
+            expect(error).not.toHaveBeenCalled()
+            expect(robot.scan).toHaveBeenCalledOnce()
+            expect(restoredRobot.scan).not.toHaveBeenCalled()
+            expect(restoredChat.print.mock.calls).toEqual([["block/steel"], ["part/camera"]])
+        })
     })
 
     describe("mining navigation", () => {

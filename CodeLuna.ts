@@ -7,7 +7,7 @@ import Player from "./player/Player"
 import PlayerBase from "./player/PlayerBase"
 import GUI from "./gui/gui"
 import HPImage from './main/HPImage'
-import GameConstants, { WINDOW, LASER_TEST_MS, FRAME_TIME_MS, GAME_SPEED, MINING_RATE_MS, GAS_MINE_RATE, STONE_MINE_RATE, BLOCK_DEPTH, TELEPORT_RANGE, SANDBOX_GAME_SPEEDS } from './main/constants'
+import GameConstants, { WINDOW, LASER_TEST_MS, FRAME_TIME_MS, GAME_SPEED, MINING_RATE_MS, GAS_MINE_RATE, STONE_MINE_RATE, BLOCK_DEPTH, TELEPORT_RANGE, SANDBOX_GAME_SPEEDS, CAMERA_SCAN_RADIUS } from './main/constants'
 import IGameFighter from './bots/contracts/IGameFighter'
 import { XY, xy } from './main/XY'
 import LaserShot from './bots/LaserShot'
@@ -36,6 +36,9 @@ import { randomMineralPosition, startingPositions } from './main/WorldLayout'
 import { clampPointToCircle, type CircularWorldBounds } from './main/WorldBoundary'
 import { shouldAttemptSpatialSound, spatialSoundVolume } from './main/SpatialAudio'
 import { moonOverlayAlpha } from './main/MoonOverlay'
+import { ImageAssets, SoundAssets, type SoundAssetKey } from './main/AssetManifest'
+import type { ResourceDropTexture } from './main/ResourceDrop'
+import ScannedObject, { objectsWithinRadius } from './main/ScannedObject'
 
 document.body.style.backgroundColor = MyColors.toCssHex(MyColors.black)
 
@@ -95,8 +98,6 @@ export default class MainScene extends Phaser.Scene {
         })
         const baseUrl = import.meta.env.BASE_URL
         loadAssets(this.load, baseUrl)
-        if (!this.textures.exists("earth")) this.load.image("earth", `${baseUrl}assets/earth.png`)
-        if (!this.textures.exists("moon")) this.load.image("moon", `${baseUrl}assets/moon.png`)
     }
     
     create(data: { sandbox?: boolean } = {}) {
@@ -120,12 +121,12 @@ export default class MainScene extends Phaser.Scene {
         this.loadingText.destroy()
         const movementControls = document.getElementById("movement-controls")
         if (movementControls) movementControls.hidden = false
-        this.drillSound = this.sound.add("drilling", {
+        this.drillSound = this.sound.add(SoundAssets.drilling, {
             loop: true,
             volume: GameConstants.audio.drillingVolume
         })
-        this.walkSound = this.sound.add("walking", { loop: true })
-        this.robotMoveSound = this.sound.add("robotMove", {
+        this.walkSound = this.sound.add(SoundAssets.walking, { loop: true })
+        this.robotMoveSound = this.sound.add(SoundAssets.robotMove, {
             loop: true,
             volume: GameConstants.audio.robotMoveVolume
         })
@@ -180,7 +181,8 @@ export default class MainScene extends Phaser.Scene {
         this.createGround()
 
         const start = startingPositions(
-            this.ground.getBounds(), DEBUG_MODE, this.textures.get("structure-base").get().height, this.isSandbox
+            this.ground.getBounds(), DEBUG_MODE,
+            this.textures.get(ImageAssets.other.structureBase.key).get().height, this.isSandbox
         )
         this.createPlayer(start.player.x, start.player.y)
         this.createEarthOnMap()
@@ -312,21 +314,31 @@ export default class MainScene extends Phaser.Scene {
     }
 
     addWorldObject(object: Phaser.GameObjects.GameObject) {
+        if (object instanceof Phaser.GameObjects.Image &&
+            object.texture.key !== ImageAssets.other.moon.key &&
+            object.texture.key !== ImageAssets.other.earth.key &&
+            object.texture.key !== "moon-overlay") {
+            object.texture.setFilter(Phaser.Textures.FilterMode.NEAREST)
+        }
         if (!this.worldLayer.list.includes(object)) this.worldLayer.add(object)
     }
 
-    addResourceDrop(x: number, y: number, texture: "icon-cosmorite" | "icon-lunestone", amount: number) {
+    addResourceDrop(x: number, y: number, texture: ResourceDropTexture, amount: number) {
         this.resourceDrops.push(new ResourceDrop(this, x, y, texture, amount))
     }
 
     cancelAction() {
-        if (!this.sound.get("cancelled")?.isPlaying) {
-            this.playSpatialSound("cancelled", this.player.getPosition())
+        if (!this.sound.get(SoundAssets.cancelled)?.isPlaying) {
+            this.playSpatialSound(SoundAssets.cancelled, this.player.getPosition())
         }
     }
 
     isPlayerMoving() {
         return this.controls?.isMoving() ?? false
+    }
+
+    cancelPlayerMovement() {
+        this.controls.requireMovementRelease()
     }
 
     preventPlayerPush(body: Phaser.Physics.Arcade.Body) {
@@ -344,7 +356,7 @@ export default class MainScene extends Phaser.Scene {
     createGround() {
         const worldSize = 5000 * (this.isSandbox ? GameConstants.game.sandboxWorldScale : 1)
         this.ground = this.add.tileSprite(
-            0, 600, worldSize, worldSize, 'tile-ground'
+            0, 600, worldSize, worldSize, ImageAssets.other.tileGround.key
         )
         this.ground.setDepth(-100)
         this.addWorldObject(this.ground)
@@ -366,7 +378,7 @@ export default class MainScene extends Phaser.Scene {
         moonContext.beginPath()
         moonContext.arc(128, 125, 96, 0, Math.PI * 2)
         moonContext.clip()
-        const moonSource = this.textures.get("moon").getSourceImage()
+        const moonSource = this.textures.get(ImageAssets.other.moon.key).getSourceImage()
         if (!(moonSource instanceof HTMLImageElement || moonSource instanceof HTMLCanvasElement)) {
             throw new Error("The moon texture is not a drawable image")
         }
@@ -416,12 +428,12 @@ export default class MainScene extends Phaser.Scene {
             this.worldCircle.x + distance / Math.sqrt(2) +
                 WINDOW.x * 0.1 / GameConstants.game.minCameraZoom,
             this.worldCircle.y - distance / Math.sqrt(2),
-            "earth"
+            ImageAssets.other.earth.key
         ).setDisplaySize(earthSize, earthSize)
         this.addWorldObject(earth)
     }
 
-    playSpatialSound(key: string, position: XY, fullVolume = 1): boolean {
+    playSpatialSound(key: SoundAssetKey, position: XY, fullVolume = 1): boolean {
         const distance = this.spatialSoundDistance(position)
         if (!shouldAttemptSpatialSound(distance)) return false
         this.sound.play(key, {
@@ -546,6 +558,49 @@ export default class MainScene extends Phaser.Scene {
         return nearest
     }
 
+    scanArea(center: XY, sourceRobot?: ModularRobot): ScannedObject[] {
+        const candidates: { name: string, x: number, y: number }[] = []
+        for (const robot of this.robots.robots) {
+            if (robot === sourceRobot) continue
+            for (const block of robot.blocks) {
+                if (!block.image.active || !block.image.visible) continue
+                candidates.push({
+                    name: block.assetKey,
+                    x: block.image.x,
+                    y: block.image.y
+                })
+                for (const part of block.modularParts) {
+                    if (!part.image.active || !part.image.visible) continue
+                    candidates.push({
+                        name: part.assetKey,
+                        x: part.image.x,
+                        y: part.image.y
+                    })
+                }
+            }
+        }
+        for (const drop of this.resourceDrops) {
+            if (!drop.image.active || !drop.image.visible) continue
+            candidates.push({
+                name: drop.image.textureKey,
+                x: drop.image.x,
+                y: drop.image.y
+            })
+        }
+        for (const rock of this.groundRocks.getChildren()) {
+            if (!(rock instanceof Phaser.GameObjects.Image) || !rock.active || !rock.visible) continue
+            candidates.push({ name: "rocky zone", x: rock.x, y: rock.y })
+        }
+        if (this.playerBase.active && this.playerBase.visible) {
+            candidates.push({ name: "base", x: this.playerBase.x, y: this.playerBase.y })
+        }
+        for (const crystal of this.mineSites) {
+            if (!crystal.active || !crystal.visible || crystal.isDead()) continue
+            candidates.push({ name: crystal.texture.key, x: crystal.x, y: crystal.y })
+        }
+        return objectsWithinRadius(center, CAMERA_SCAN_RADIUS, candidates)
+    }
+
     createPlayer(x: number, y: number) {
         this.player = new Player(
             this,
@@ -635,7 +690,7 @@ export default class MainScene extends Phaser.Scene {
     private updateResourceDrops(delta: number) {
         this.resourceDrops.splice(0, this.resourceDrops.length, ...this.resourceDrops.filter(drop =>
             drop.update(delta, this.player, (texture, amount) => {
-                if (texture === "icon-cosmorite") this.mainStats.incGas(amount)
+                if (texture === ImageAssets.icons.cosmorite.key) this.mainStats.incGas(amount)
                 else this.mainStats.incStone(amount)
             })
         ))
@@ -648,12 +703,16 @@ export default class MainScene extends Phaser.Scene {
         }
         this.robots.connectWeldingBlocks()
         this.robots.connectFreshBlocks()
-        this.robots.updateMovementSound()
+        this.updateRobotSounds()
         if (time - this.lastRobotSave >= GameConstants.game.robotSaveIntervalMs) {
             this.lastRobotSave = time
             this.robotCache.save()
         }
 
+    }
+
+    public updateRobotSounds() {
+        this.robots.updateMovementSound()
         const drillingRobot = this.robots.robots
             .filter(robot => robot.isDrilling)
             .sort((a, b) => this.spatialSoundDistance(a.getPosition()) - this.spatialSoundDistance(b.getPosition()))[0]

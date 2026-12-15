@@ -31,10 +31,11 @@ export class ModularPart extends BaseGameItem {
 
         super(
             scene, 
-            new HPImage(scene, x, y, assetKey + (partType.availableFrames > 1 ? F0 : ""), true)
+            new HPImage(scene, x, y, partType.textureKey + (partType.availableFrames > 1 ? F0 : ""), true)
                 .setDepth(assetKey === PART_DRILL_NAME ? DRILL_DEPTH : PART_DEPTH),
             partType.assetKey,
-            partType.availableFrames -1
+            partType.availableFrames -1,
+            partType.textureKey
         )
         this.parentBlock = parentBlock;
         this.partType = partType

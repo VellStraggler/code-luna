@@ -4,6 +4,8 @@ import Player, { PlayerState } from "./Player"
 import GameConstants from "../main/constants"
 import type ModularBlock from "../bots/parts-and-blocks/ModularBlock"
 import { xy } from "../main/XY"
+import { SoundAssets } from "../main/AssetManifest"
+import MovementReleaseLock from "./MovementReleaseLock"
 type ControlKeys = {
     up: Phaser.Input.Keyboard.Key
     down: Phaser.Input.Keyboard.Key
@@ -18,7 +20,7 @@ export class MobileControls {
     private readonly cleanup: (() => void)[] = []
     private readonly buttons: HTMLButtonElement[] = []
 
-    constructor() {
+    constructor(private onRelease: () => void = () => {}) {
         for (const direction of ["up", "down", "left", "right"] as const) {
             const button = document.getElementById(`move-${direction}`) as HTMLButtonElement | null
             if (!button) continue
@@ -29,7 +31,10 @@ export class MobileControls {
                 this.pointers.set(event.pointerId, direction)
                 button.setPointerCapture(event.pointerId)
             }
-            const release = (event: PointerEvent) => this.pointers.delete(event.pointerId)
+            const release = (event: PointerEvent) => {
+                this.pointers.delete(event.pointerId)
+                this.onRelease()
+            }
             button.addEventListener("pointerdown", down)
             button.addEventListener("pointerup", release)
             button.addEventListener("pointercancel", release)
@@ -57,8 +62,13 @@ export class MobileControls {
         return Array.from(this.pointers.values()).includes(direction)
     }
 
+    hasPressed() {
+        return this.pointers.size > 0
+    }
+
     clear() {
         this.pointers.clear()
+        this.onRelease()
     }
 
     setDisabled(disabled: boolean) {
@@ -79,6 +89,8 @@ export default class Controls {
     scene: MainScene
     private wasMoving = false
     private mobileControls: MobileControls
+    private readonly physicallyHeldMovementKeys = new Set<string>()
+    private readonly movementReleaseLock = new MovementReleaseLock()
     private grabbedBlock: ModularBlock | null = null
     private grabbedOffset = xy()
     private grabbedBlockHadNoCollision = false
@@ -88,7 +100,7 @@ export default class Controls {
         this.cursors = scene.input.keyboard!.createCursorKeys()
         this.player = player
         this.scene = scene
-        this.mobileControls = new MobileControls()
+        this.mobileControls = new MobileControls(() => this.releaseMovementLockIfClear())
         this.controls = scene.input.keyboard!.addKeys({
             up:     Phaser.Input.Keyboard.KeyCodes.W,
             down:   Phaser.Input.Keyboard.KeyCodes.S,
@@ -101,11 +113,34 @@ export default class Controls {
             if (index >= 0) this.scene.GUI.selectToolbarItem(index % GameConstants.controls.toolbarItemCount)
         }
         window.addEventListener("keydown", onToolbarKeyDown)
+        const movementCodes = new Set([
+            "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight",
+            "KeyW", "KeyA", "KeyS", "KeyD"
+        ])
+        const onMovementKeyDown = (event: KeyboardEvent) => {
+            if (movementCodes.has(event.code)) this.physicallyHeldMovementKeys.add(event.code)
+        }
+        const onMovementKeyUp = (event: KeyboardEvent) => {
+            this.physicallyHeldMovementKeys.delete(event.code)
+            this.releaseMovementLockIfClear()
+        }
+        const clearMovementKeys = () => {
+            this.physicallyHeldMovementKeys.clear()
+            this.releaseMovementLockIfClear()
+        }
+        window.addEventListener("keydown", onMovementKeyDown)
+        window.addEventListener("keyup", onMovementKeyUp)
+        window.addEventListener("blur", clearMovementKeys)
+        document.addEventListener("visibilitychange", clearMovementKeys)
         const clearMobileControls = () => this.mobileControls.clear()
         scene.events.on("pause", clearMobileControls)
         scene.events.once("shutdown", () => {
             scene.events.off("pause", clearMobileControls)
             window.removeEventListener("keydown", onToolbarKeyDown)
+            window.removeEventListener("keydown", onMovementKeyDown)
+            window.removeEventListener("keyup", onMovementKeyUp)
+            window.removeEventListener("blur", clearMovementKeys)
+            document.removeEventListener("visibilitychange", clearMovementKeys)
             this.mobileControls.destroy()
             this.clearGrabbedBlock()
         })
@@ -138,7 +173,27 @@ export default class Controls {
 
     clearInput() {
         this.mobileControls.clear()
+        this.physicallyHeldMovementKeys.clear()
         this.scene.input.keyboard?.resetKeys()
+        this.releaseMovementLockIfClear()
+        this.stopMovement()
+    }
+
+    requireMovementRelease() {
+        this.movementReleaseLock.lock()
+        this.stopMovement()
+    }
+
+    private releaseMovementLockIfClear() {
+        this.movementReleaseLock.releaseWhenAllInputsAreUp(
+            this.physicallyHeldMovementKeys.size > 0,
+            this.mobileControls.hasPressed()
+        )
+    }
+
+    private stopMovement() {
+        this.player.setVelocity(0, 0)
+        if (this.wasMoving) this.scene.walkSound.stop()
         this.wasMoving = false
     }
 
@@ -158,7 +213,8 @@ export default class Controls {
             (hits.some(obj => obj instanceof Phaser.GameObjects.Rectangle)) ||
             (hits.some(obj => obj instanceof Phaser.GameObjects.Text)) ||
             this.scene.GUI.baseGUI.isVisible ||
-            this.scene.GUI.isFactoryOpen
+            this.scene.GUI.isFactoryOpen ||
+            this.scene.GUI.isMonitorOpen
         ) return
 
         if (this.grabbedBlock) {
@@ -185,7 +241,7 @@ export default class Controls {
                         this.grabbedBlock.image.x - this.player.x,
                         this.grabbedBlock.image.y - this.player.y
                     )
-                    this.scene.sound.play("select")
+                    this.scene.sound.play(SoundAssets.select)
                     const body = this.grabbedBlock.image.body
                     if (body) {
                         this.grabbedBlockHadNoCollision = body.checkCollision.none
@@ -242,7 +298,7 @@ export default class Controls {
         )
         block.image.body?.updateFromGameObject()
         this.restoreGrabbedBlock(block)
-        this.scene.sound.play("deselect")
+        this.scene.sound.play(SoundAssets.deselect)
         block.robot.position = xy(
             block.image.x - block.localPos.x,
             block.image.y - block.localPos.y
@@ -266,6 +322,11 @@ export default class Controls {
     }
 
     updateMovement(speed: number) {
+        if (this.movementReleaseLock.isLocked()) {
+            this.stopMovement()
+            return false
+        }
+
         if (this.isTyping()) {
             this.player.setVelocity(0, 0)
             if (this.wasMoving) this.scene.walkSound.stop()

@@ -23,6 +23,7 @@ export default class WheelBlock extends BaseWheelBlock {
         if (!chassis) {
             chassis = this.scene.add.image(this.image.x, this.image.y, WHEEL_CHASSIS_NAME)
                 .setDepth(BLOCK_DEPTH + 50)
+            chassis.texture.setFilter(Phaser.Textures.FilterMode.NEAREST)
             this.chassisImages[dir] = chassis
             this.scene.uiCamera.ignore(chassis)
             this.visuals.layer.add(chassis)

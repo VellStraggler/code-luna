@@ -2,15 +2,18 @@ import type ModularRobot from "../bots/ModularRobot"
 import type MainScene from "../CodeLuna"
 import { xy } from "./XY"
 import GameConstants from "./constants"
+import ScannedObject, { isScannedObjectData, type ScannedObjectData } from "./ScannedObject"
 
-export type FunctionDefinition = { name: string, body: string }
+export type FunctionDefinition = { name: string, body: string, parameters?: string[] }
 export type RobotFunction = FunctionDefinition & { expanded: boolean, error?: string }
 
-type Value = number | string | boolean | null
+type Value = number | string | boolean | null | ScannedObject | ScannedObject[]
 type Expr =
     | { kind: "value", value: Value }
     | { kind: "name", name: string }
     | { kind: "call", name: string, args: Expr[] }
+    | { kind: "member", object: Expr, name: string }
+    | { kind: "index", object: Expr, index: Expr }
     | { kind: "unary", op: string, value: Expr }
     | { kind: "binary", op: string, left: Expr, right: Expr }
 type Statement =
@@ -23,7 +26,10 @@ type Statement =
 type Step = { wait: number } | null
 type Execution = Generator<Step, Value, void>
 type Command = (...args: Value[]) => Value
-type RecordedValue = Value | { nonFinite: "NaN" | "Infinity" | "-Infinity" }
+type UserFunction = { parameters: string[], body: Statement[] }
+type RecordedValue = number | string | boolean | null |
+    { nonFinite: "NaN" | "Infinity" | "-Infinity" } |
+    ScannedObjectData | ScannedObjectData[]
 type CommandResult = { name: string, value: RecordedValue }
 export type ProgramSnapshot = {
     definitions: FunctionDefinition[]
@@ -37,11 +43,41 @@ function recordValue(value: Value): RecordedValue {
     if (typeof value === "number" && !Number.isFinite(value)) {
         return { nonFinite: String(value) as "NaN" | "Infinity" | "-Infinity" }
     }
+    if (Array.isArray(value)) return value.map(({ name, x, y }) => ({ name, x, y }))
+    if (value instanceof ScannedObject) return { name: value.name, x: value.x, y: value.y }
     return value
 }
 
 function restoreValue(value: RecordedValue): Value {
-    return typeof value === "object" && value !== null ? Number(value.nonFinite) : value
+    if (Array.isArray(value)) {
+        return value.map(object => new ScannedObject(object.name, object.x, object.y))
+    }
+    if (typeof value === "object" && value !== null) {
+        if (isScannedObjectData(value)) return new ScannedObject(value.name, value.x, value.y)
+        return Number(value.nonFinite)
+    }
+    return value
+}
+
+function isRecordedValue(value: unknown): value is RecordedValue {
+    if (value === null || typeof value === "string" || typeof value === "boolean") return true
+    if (typeof value === "number") return Number.isFinite(value)
+    if (Array.isArray(value)) return value.every(isScannedObjectData)
+    if (isScannedObjectData(value)) return true
+    if (typeof value !== "object" || value === null) return false
+    return ["NaN", "Infinity", "-Infinity"].includes(
+        (value as { nonFinite?: string }).nonFinite ?? ""
+    )
+}
+
+function formatValue(value: Value): string {
+    if (value instanceof ScannedObject) {
+        return JSON.stringify({ name: value.name, x: value.x, y: value.y })
+    }
+    if (Array.isArray(value)) {
+        return JSON.stringify(value.map(({ name, x, y }) => ({ name, x, y })))
+    }
+    return String(value)
 }
 
 export function isProgramSnapshot(value: any): value is ProgramSnapshot {
@@ -50,22 +86,26 @@ export function isProgramSnapshot(value: any): value is ProgramSnapshot {
         typeof value.remainingWait === "number" && Number.isFinite(value.remainingWait) && value.remainingWait >= 0 &&
         Array.isArray(value.definitions) && value.definitions.every((definition: any) =>
             definition && typeof definition.name === "string" && typeof definition.body === "string" &&
-            definition.body.length <= GameConstants.robotProgram.maxSourceLength) &&
+                definition.body.length <= GameConstants.robotProgram.maxSourceLength &&
+                (definition.parameters === undefined ||
+                    (Array.isArray(definition.parameters) && definition.parameters.every((parameter: unknown) =>
+                        typeof parameter === "string" && /^[A-Za-z_]\w*$/.test(parameter)) &&
+                        new Set(definition.parameters).size === definition.parameters.length))) &&
         Array.isArray(value.results) && value.results.length <= value.steps &&
         value.results.every((result: any) => result && typeof result.name === "string" &&
-            (result.value === null || typeof result.value === "string" || typeof result.value === "boolean" ||
-            (typeof result.value === "number" && Number.isFinite(result.value)) ||
-            (typeof result.value === "object" && result.value !== null &&
-                ["NaN", "Infinity", "-Infinity"].includes(result.value.nonFinite))))
+            isRecordedValue(result.value))
 }
 
 const COMMAND_ARITY: Record<string, [number, number]> = {
-    canMove: [0, 0], canMine: [0, 0], hasCpu: [0, 0], hasDrill: [0, 0],
+    canMove: [0, 0], canMine: [0, 0], canScan: [0, 0], hasCpu: [0, 0], hasDrill: [0, 0],
     getId: [0, 0], getStone: [0, 0], getGas: [0, 0], getLunestone: [0, 0], getCosmorite: [0, 0],
     getFreeStorage: [0, 0], getMeterRange: [0, 0],
-    print: [1, 1], getChatText: [0, 1],
+    print: [1, 1], getChatText: [0, 1], scan: [0, 0], len: [1, 1],
     move: [2, 2], aim: [2, 2], selectBlock: [1, 1], place: [2, 3],
-    weld: [0, 0], shoot: [2, 2], goToMine: [0, 0], goHome: [0, 0]
+    weld: [0, 0], shoot: [2, 2], goToMine: [0, 0], goHome: [0, 0],
+    moveTo: [2, 2], stop: [0, 0], getX: [0, 0], getY: [0, 0],
+    getWorldRadius: [0, 0], getTime: [0, 0], isAtWorldEdge: [0, 0],
+    getNearestHostile: [0, 0], random: [0, 0], sin: [1, 1], cos: [1, 1]
 }
 
 class ExpressionParser {
@@ -73,7 +113,7 @@ class ExpressionParser {
     private index = 0
 
     constructor(source: string) {
-        const token = /\s*(?:(\d+(?:\.\d+)?|\.\d+)|([A-Za-z_]\w*)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|(==|!=|<=|>=|[()+\-*/%,<>]))/y
+        const token = /\s*(?:(\d+(?:\.\d+)?|\.\d+)|([A-Za-z_]\w*)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|(==|!=|<=|>=|[\[\]().+\-*/%,<>]))/y
         let pos = 0
         while (pos < source.length) {
             if (!source.slice(pos).trim()) break
@@ -120,34 +160,58 @@ class ExpressionParser {
         if (token === "-" || token === "+") {
             return { kind: "unary", op: token, value: this.unary() }
         }
+        let expression: Expr
         if (token === "(") {
-            const expression = this.binary(0)
+            expression = this.binary(0)
             this.expect(")")
-            return expression
-        }
-        if (!token) throw new Error(GameConstants.errors.expectedExpression)
-        if (/^(?:\d|\.)/.test(token)) return { kind: "value", value: Number(token) }
-        if (token[0] === '"' || token[0] === "'") {
+        } else if (!token) {
+            throw new Error(GameConstants.errors.expectedExpression)
+        } else if (/^(?:\d|\.)/.test(token)) {
+            expression = { kind: "value", value: Number(token) }
+        } else if (token[0] === '"' || token[0] === "'") {
             const value = token.slice(1, -1).replace(/\\(.)/g, (_match, char: string) =>
                 ({ n: "\n", t: "\t", r: "\r" } as Record<string, string>)[char] ?? char)
-            return { kind: "value", value }
-        }
-        if (token === "True" || token === "False" || token === "None") {
-            return { kind: "value", value: token === "None" ? null : token === "True" }
-        }
-        if (!/^[A-Za-z_]\w*$/.test(token)) throw new Error(GameConstants.errors.unexpectedToken(token))
-        if (this.tokens[this.index] !== "(") return { kind: "name", name: token }
-        this.index++
-        const args: Expr[] = []
-        if (this.tokens[this.index] !== ")") {
-            do {
-                args.push(this.binary(0))
-                if (this.tokens[this.index] !== ",") break
+            expression = { kind: "value", value }
+        } else if (token === "True" || token === "False" || token === "None") {
+            expression = { kind: "value", value: token === "None" ? null : token === "True" }
+        } else {
+            if (!/^[A-Za-z_]\w*$/.test(token)) {
+                throw new Error(GameConstants.errors.unexpectedToken(token))
+            }
+            if (this.tokens[this.index] !== "(") {
+                expression = { kind: "name", name: token }
+            } else {
                 this.index++
-            } while (true)
+                const args: Expr[] = []
+                if (this.tokens[this.index] !== ")") {
+                    do {
+                        args.push(this.binary(0))
+                        if (this.tokens[this.index] !== ",") break
+                        this.index++
+                    } while (true)
+                }
+                this.expect(")")
+                expression = { kind: "call", name: token, args }
+            }
         }
-        this.expect(")")
-        return { kind: "call", name: token, args }
+        return this.postfix(expression)
+    }
+
+    private postfix(expression: Expr): Expr {
+        while (this.tokens[this.index] === "[" || this.tokens[this.index] === ".") {
+            if (this.tokens[this.index++] === "[") {
+                const index = this.binary(0)
+                this.expect("]")
+                expression = { kind: "index", object: expression, index }
+            } else {
+                const name = this.tokens[this.index++]
+                if (!name || !/^[A-Za-z_]\w*$/.test(name)) {
+                    throw new Error(GameConstants.errors.expectedExpression)
+                }
+                expression = { kind: "member", object: expression, name }
+            }
+        }
+        return expression
     }
 
     private expect(token: string) {
@@ -252,6 +316,7 @@ export default class PythonFunctions {
         this.commands = {
             canMove: () => robot.canMove(),
             canMine: () => robot.canMine(),
+            canScan: () => robot.canScan(),
             hasCpu: () => robot.hasCpu(),
             hasDrill: () => robot.hasDrill(),
             getId: () => robot.id,
@@ -262,12 +327,28 @@ export default class PythonFunctions {
             getCosmorite: () => robot.storedGas,
             getFreeStorage: () => robot.getFreeStorage(),
             getMeterRange: () => robot.getMeterRange(),
-            print: value => { requireDishForChat(); scene.chat.print(String(value)); return null },
+            getX: () => robot.getPosition().x,
+            getY: () => robot.getPosition().y,
+            getWorldRadius: () => scene.worldCircle?.radius ?? 0,
+            getTime: () => scene.time.now / 1000,
+            isAtWorldEdge: () => robot.isAtWorldEdge(),
+            getNearestHostile: () => robot.getNearestHostile(),
+            random: () => Math.random(),
+            sin: degrees => Math.sin(number(degrees, "sin") * Math.PI / 180),
+            cos: degrees => Math.cos(number(degrees, "cos") * Math.PI / 180),
+            print: value => { requireDishForChat(); scene.chat.print(formatValue(value)); return null },
+            scan: () => robot.scan(),
+            len: value => {
+                if (typeof value === "string" || Array.isArray(value)) return value.length
+                throw new Error(GameConstants.errors.lengthRequiresSequence)
+            },
             getChatText: index => {
                 requireDishForChat()
                 return index === undefined ? scene.chat.getText() : scene.chat.getText(number(index, "getChatText"))
             },
             move: (x, y) => { robot.move(number(x, "move"), number(y, "move")); return null },
+            moveTo: (x, y) => { robot.moveTo(number(x, "moveTo"), number(y, "moveTo")); return null },
+            stop: () => { robot.stop(); return null },
             aim: (x, y) => { robot.aim(xy(number(x, "aim"), number(y, "aim"))); return null },
             selectBlock: (name) => {
                 if (typeof name !== "string") {
@@ -280,15 +361,16 @@ export default class PythonFunctions {
             shoot: (x, y) => { scene.shootAtPosition(robot, xy(number(x, "shoot"), number(y, "shoot"))); return null },
             goToMine: () => {
                 const site = scene.getNearestMineSite(robot.getPosition())
-                if (site) robot.setGoal(site.getPosition())
-                return null
+                if (!site) return false
+                robot.setGoal(site.getPosition())
+                return true
             },
             goHome: () => { robot.setGoal(scene.playerBase.getPosition()); return null }
         }
     }
 
     run(definitions: FunctionDefinition[], name: string, onError: (message: string) => void) {
-        const functions = new Map<string, Statement[]>()
+        const functions = new Map<string, UserFunction>()
         for (const definition of definitions) {
             if (!/^[A-Za-z_]\w*$/.test(definition.name) ||
                 ["True", "False", "None", "if", "else", "while", "return", "and", "or", "not", "wait"].includes(definition.name) ||
@@ -298,8 +380,13 @@ export default class PythonFunctions {
             if (functions.has(definition.name)) {
                 throw new Error(GameConstants.errors.duplicateFunction(definition.name))
             }
+            const parameters = definition.parameters ?? []
+            if (parameters.some(parameter => !/^[A-Za-z_]\w*$/.test(parameter)) ||
+                new Set(parameters).size !== parameters.length) {
+                throw new Error(GameConstants.errors.invalidFunctionName(definition.name))
+            }
             try {
-                functions.set(definition.name, parseBody(definition.body))
+                functions.set(definition.name, { parameters, body: parseBody(definition.body) })
             } catch (error) {
                 throw new Error(`${definition.name}: ${error instanceof Error ? error.message : String(error)}`)
             }
@@ -308,7 +395,9 @@ export default class PythonFunctions {
         this.cancel()
         this.execution = this.callUser(functions, name, [], 0)
         this.onError = onError
-        this.definitions = definitions.map(({ name, body }) => ({ name, body }))
+        this.definitions = definitions.map(({ name, body, parameters }) => ({
+            name, body, ...(parameters ? { parameters: [...parameters] } : {})
+        }))
         this.entry = name
     }
 
@@ -377,22 +466,37 @@ export default class PythonFunctions {
         }
     }
 
-    private *callUser(functions: Map<string, Statement[]>, name: string, args: Value[], depth: number): Execution {
+    private *callUser(
+        functions: Map<string, UserFunction>,
+        name: string,
+        args: Value[],
+        depth: number
+    ): Execution {
         if (depth >= GameConstants.robotProgram.maxCallDepth) {
             throw new Error(GameConstants.errors.callDepthLimit)
         }
-        const body = functions.get(name)
-        if (!body) throw new Error(GameConstants.errors.unknownFunction(name))
-        if (args.length) throw new Error(GameConstants.errors.functionArgumentCount(name))
+        const definition = functions.get(name)
+        if (!definition) throw new Error(GameConstants.errors.unknownFunction(name))
+        if (args.length !== definition.parameters.length) {
+            throw new Error(GameConstants.errors.functionArgumentCount(name, definition.parameters.length))
+        }
+        const variables = new Map(
+            definition.parameters.map((parameter, index) => [parameter, args[index]])
+        )
         try {
-            const result = yield* this.executeBlock(functions, body, new Map(), depth)
+            const result = yield* this.executeBlock(functions, definition.body, variables, depth)
             return result.returned ? result.value : null
         } catch (error) {
             throw new Error(`${name}: ${error instanceof Error ? error.message : String(error)}`)
         }
     }
 
-    private *executeBlock(functions: Map<string, Statement[]>, body: Statement[], variables: Map<string, Value>, depth: number): Generator<Step, { returned: boolean, value: Value }, void> {
+    private *executeBlock(
+        functions: Map<string, UserFunction>,
+        body: Statement[],
+        variables: Map<string, Value>,
+        depth: number
+    ): Generator<Step, { returned: boolean, value: Value }, void> {
         for (const statement of body) {
             yield null
             try {
@@ -419,7 +523,12 @@ export default class PythonFunctions {
         return { returned: false, value: null }
     }
 
-    private *evaluate(functions: Map<string, Statement[]>, expression: Expr, variables: Map<string, Value>, depth: number): Execution {
+    private *evaluate(
+        functions: Map<string, UserFunction>,
+        expression: Expr,
+        variables: Map<string, Value>,
+        depth: number
+    ): Execution {
         yield null
         if (expression.kind === "value") return expression.value
         if (expression.kind === "name") {
@@ -427,6 +536,27 @@ export default class PythonFunctions {
                 throw new Error(GameConstants.errors.unknownVariable(expression.name))
             }
             return variables.get(expression.name)!
+        }
+        if (expression.kind === "member") {
+            const object = yield* this.evaluate(functions, expression.object, variables, depth)
+            if (!(object instanceof ScannedObject) ||
+                !["name", "x", "y"].includes(expression.name)) {
+                throw new Error(GameConstants.errors.invalidScanObjectProperty(expression.name))
+            }
+            if (expression.name === "name") return object.name
+            if (expression.name === "x") return object.x
+            return object.y
+        }
+        if (expression.kind === "index") {
+            const object = yield* this.evaluate(functions, expression.object, variables, depth)
+            const index = yield* this.evaluate(functions, expression.index, variables, depth)
+            if (!Array.isArray(object) || typeof index !== "number" ||
+                !Number.isInteger(index) || index < 0 || index >= object.length) {
+                throw new Error(GameConstants.errors.invalidScanResultIndex)
+            }
+            const result = object[index]
+            if (!result) throw new Error(GameConstants.errors.invalidScanResultIndex)
+            return result
         }
         if (expression.kind === "call") {
             const args: Value[] = []

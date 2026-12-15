@@ -1,14 +1,14 @@
 import { describe, expect, it, vi } from "vitest"
 import { audioAssetUrl, loadAssets } from "../main/AssetLoader"
-import { AUDIO_ASSET_NAMES, BLOCK_NAMES, TWO_FRAME_ASSETS } from "../main/constants"
+import { ImageAssets, SoundAssets, imageAssetEntries } from "../main/AssetManifest"
 
 describe("asset loading", () => {
     it("loads each audio name as an mp3 under the configured base URL", () => {
         const loader = { image: vi.fn(), audio: vi.fn() }
         loadAssets(loader as any, "/game/")
 
-        expect(loader.audio).toHaveBeenCalledTimes(AUDIO_ASSET_NAMES.length)
-        for (const asset of AUDIO_ASSET_NAMES) {
+        expect(loader.audio).toHaveBeenCalledTimes(Object.values(SoundAssets).length)
+        for (const asset of Object.values(SoundAssets)) {
             expect(loader.audio).toHaveBeenCalledWith(asset, `/game/assets/audio/${asset}.mp3`)
         }
         expect(loader.audio).toHaveBeenCalledWith("print", "/game/assets/audio/print.mp3")
@@ -19,14 +19,30 @@ describe("asset loading", () => {
         const loader = { image: vi.fn(), audio: vi.fn() }
         loadAssets(loader as any, "/game/")
 
-        expect(loader.image).toHaveBeenCalledWith("tile-ground", "/game/assets/tile-ground.png")
-        expect(loader.image).toHaveBeenCalledWith("rocks-tile-overlay", "/game/assets/rocks-tile-overlay.png")
-        expect(loader.image).toHaveBeenCalledWith("factory", "/game/assets/block/factory.png")
+        expect(loader.image).toHaveBeenCalledWith(
+            ImageAssets.other.tileGround.key, "/game/assets/other/tile-ground.png"
+        )
+        expect(loader.image).toHaveBeenCalledWith(
+            ImageAssets.other.rocksTileOverlay.key, "/game/assets/other/rocks-tile-overlay.png"
+        )
+        expect(loader.image).toHaveBeenCalledWith(
+            ImageAssets.blocks.factory.key, "/game/assets/block/factory.png"
+        )
+        expect(loader.image).toHaveBeenCalledWith(
+            ImageAssets.tools.laser.key, "/game/assets/tools/laser-tool.png"
+        )
+        expect(loader.image).toHaveBeenCalledWith(
+            ImageAssets.tools.welder.key, "/game/assets/tools/weld-tool.png"
+        )
         expect(loader.image).toHaveBeenCalledWith("player/down-f0", "/game/assets/player/down-f0.png")
         expect(loader.image).toHaveBeenCalledWith("player/down-f1", "/game/assets/player/down-f1.png")
         expect(loader.image).toHaveBeenCalledWith("block/tread-f0", "/game/assets/block/tread-f0.png")
         expect(loader.image).toHaveBeenCalledWith("block/tread-f1", "/game/assets/block/tread-f1.png")
-        expect(BLOCK_NAMES).not.toContain("tread")
-        expect(TWO_FRAME_ASSETS).toContain("block/tread")
+        const entries = [...imageAssetEntries()]
+        expect(new Set(entries.map(asset => asset.key)).size).toBe(entries.length)
+        expect(entries.find(asset => asset.key === ImageAssets.blocks.tread.key)?.frames).toBe(2)
+        expect(loader.image).toHaveBeenCalledTimes(entries.reduce(
+            (total, asset) => total + (asset.frames === 2 ? 2 : 1), 0
+        ))
     })
 })

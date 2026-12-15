@@ -1,44 +1,31 @@
 import MyColors from "./MyColors"
 import { xy, XY } from "./XY"
+import { ImageAssets, SoundAssets } from "./AssetManifest"
 
 // Asset keys and animation frames
 /**These names are repeated in ModularRobot, BlockDefinition, and PartDefinition,
  * so any changes to this must be made there also.  */
-export const PART_DRILL_NAME = 'part-drill'
-export const PART_GUN_NAME = 'part-gun'
-export const PART_CPU_NAME = 'part-cpu'
-export const PART_DISH_NAME = 'part-receiving-dish'
-export const BLOCK_WHEEL_NAME = 'block/wheel'
-export const BLOCK_TREAD_NAME = 'block/tread'
-export const FACTORY_BLOCK = "factory"
-export const WHEEL_CHASSIS_NAME = 'wheel-chassis'
-export const WELDER_PART = 'part-welder'
-export const GAS_ORE = "material-cosmorite-ore"
+export const PART_DRILL_NAME = ImageAssets.parts.drill.key
+export const PART_GUN_NAME = ImageAssets.parts.gun.key
+export const PART_CPU_NAME = ImageAssets.parts.cpu.key
+export const PART_DISH_NAME = ImageAssets.parts.receivingDish.key
+export const PART_CAMERA_NAME = ImageAssets.parts.camera.key
+export const PART_BATTERY_NAME = ImageAssets.parts.battery.key
+export const PART_TRANSMITTER_NAME = ImageAssets.parts.radioTransmitter.key
+export const PART_QR_NAME = "part/qr"
+export const PART_SOLAR_NAME = ImageAssets.parts.solarPanel.key
+export const PART_NULL_NAME = ImageAssets.other.null.key
+export const BLOCK_WHEEL_NAME = ImageAssets.blocks.wheel.key
+export const BLOCK_TREAD_NAME = ImageAssets.blocks.tread.key
+export const FACTORY_BLOCK = ImageAssets.blocks.factory.key
+export const WHEEL_CHASSIS_NAME = ImageAssets.other.wheelChassis.key
+export const WELDER_PART = ImageAssets.parts.welder.key
+export const GAS_ORE = ImageAssets.icons.cosmoriteOre.key
 
 export const F0 = "-f0"
 export const F1 = "-f1"
 
-export const BLOCK_NAMES = [
-    'aluminum','steel', 'factory', 'sleek', 'storage', 'frame','null'
-]
-
-export const BASIC_ASSET_NAMES = [
-    'null', 'icon-lunestone','icon-refined-cosmorite', 'icon-cosmorite',
-    'material-cosmorite-ore', 'rocket', 'closedBook', 'openBook', 'laserTool', 'weld', 'weldTool', 'laserTool', 'boxShadow',
-    PART_CPU_NAME,'part-radio-transmitter',PART_DISH_NAME,'part-battery','part-solar-panel', PART_GUN_NAME,
-    'structure-base', WHEEL_CHASSIS_NAME,
-    'tile-ground', 'rocks-tile-overlay'
-]
-
-export const TWO_FRAME_ASSETS = [
-    'player/down','player/up','player/right','player/left', PART_DRILL_NAME, BLOCK_WHEEL_NAME,
-    BLOCK_TREAD_NAME, WELDER_PART
-]
-
-export const AUDIO_ASSET_NAMES = [
-    "laser", "pain", "drilling", "weld", "cancelled",
-    "walking", "select", "deselect", "place", "print", "robotMove"
-]
+export { SoundAssets }
 
 // World geometry and positioning
 export const WINDOW = xy(800,600)
@@ -130,6 +117,8 @@ export const BATTERY_SIZE = 10
 export const ENERGY_USE_MULT = 0.0001
 export const ENERGY_MS_PER_WHEEL = 0.0005 
 export const LASER_ENERGY_USE = 0.25
+export const CAMERA_SCAN_ENERGY_USE = LASER_ENERGY_USE / 2
+export const CAMERA_SCAN_RADIUS = BLOCK_RES * 15
 
 // Laser combat
 export const LASER_DAMAGE = 1
@@ -150,6 +139,10 @@ const PUBLIC_CHAT_MAX_LINES = 50
 const LAUNCH_GAS_COST = 100
 
 export default class GameConstants {
+    static readonly robotCapabilities = [
+        "print", "shoot", "weld", "move", "mine", "scan", "run code", "chat"
+    ] as const
+
     static readonly toolbar = {
         numberFontSize: 11,
         numberXOffset: 2,
@@ -160,7 +153,7 @@ export default class GameConstants {
         iconScale: 2,
         statPrecision: 1,
         numberColor: MyColors.toCssHex(MyColors.black),
-        defaultIcon: "null"
+        defaultIcon: ImageAssets.other.null.key
     }
 
     static readonly chat = {
@@ -311,14 +304,15 @@ export default class GameConstants {
         chatCollapsedLabel: "+",
         chatExpandedLabel: "\u2212",
         storageLabel: "storage:",
-        blocksLabel: "blocks:",
         meterRangeLabel: "meter range:",
         capacityLabel: "capacity:",
+        unavailableAbility: (action: string) => `✕ cannot ${action}`,
         gasQuotaLabel: "GAS QUOTA",
         launchGasLabel: "Stored gas",
         launchPayloadLabel: "Payload",
         deployRocket: (gasCost: number) => `[Deploy (costs ${gasCost})]`,
         closeMonitor: "x",
+        convertRobot: "CONVERT",
         resourcePrefix: "x ",
         openMonitorPrompt: "open\n\n\nmonitor",
         openFactoryPrompt: "open\n\n\nfactory",
@@ -364,7 +358,8 @@ export default class GameConstants {
         duplicateFunction: (name: string) => `Duplicate function: ${name}`,
         unknownFunction: (name: string) => `Unknown function: ${name}`,
         unknownVariable: (name: string) => `Unknown variable: ${name}`,
-        functionArgumentCount: (name: string) => `${name} takes no arguments`,
+        functionArgumentCount: (name: string, count = 0) =>
+            count === 0 ? `${name} takes no arguments` : `${name} expects ${count} arguments`,
         commandArgumentCount: (name: string, range: string) => `${name} expects ${range} arguments`,
         namedRequiresNumbers: (name: string) => `${name} requires finite numbers`,
         operatorRequiresNumbers: (operator: string) => `${operator} requires numbers`,
@@ -386,6 +381,9 @@ export default class GameConstants {
         invalidRobotSave: "Unrecognized robot save",
         robotSaveInvalid: "Robot state cannot be saved",
         robotChatRequiresDish: "Robot chat requires a receiving dish",
+        invalidScanObjectProperty: (name: string) => `Scanned objects have no property '${name}'`,
+        invalidScanResultIndex: "Scanned object index is out of range",
+        lengthRequiresSequence: "len requires a string or scan results",
         robotCacheUnavailable: "Robot cache unavailable; existing data was not overwritten."
     }
 
@@ -420,10 +418,13 @@ export default class GameConstants {
                 { signature: "goHome()", description: "Set a course for the player base." },
                 { signature: "goToMine()", description: "Set a course for the nearest mineral deposit." },
                 { signature: "move(x, y)", description: "Move to a position relative to the robot. One meter equals one block." },
+                { signature: "moveTo(x, y)", description: "Move toward absolute world coordinates." },
                 { signature: "place(x, y, factoryIndex?)", description: "Build the selected block in the given direction. The optional index selects a factory; it defaults to 0." },
                 { signature: "print(value)", description: "Send a value to public chat. Requires a receiving dish." },
+                { signature: "scan()", description: "Scan objects within 15 blocks. Player robots need a camera and spend half a laser shot; non-player robots scan without hardware or energy." },
                 { signature: "selectBlock(name)", description: "Choose the block type for the robot's factory to build." },
                 { signature: "shoot(x, y)", description: "Fire at world coordinates. Requires a gun, a CPU, and stored gas." },
+                { signature: "stop()", description: "Stop moving and clear the robot's movement goal." },
                 { signature: "wait(seconds)", description: "Pause the program for the given number of seconds." },
                 { signature: "weld()", description: "Connect nearby robot blocks when they can be joined." },
             ]
@@ -433,8 +434,15 @@ export default class GameConstants {
             apiEntries: [
                 { signature: "canMove()", description: "Return whether the robot has wheels." },
                 { signature: "canMine()", description: "Return whether the robot's drill is touching a mineral deposit." },
+                { signature: "canScan()", description: "Return whether the robot has a camera and enough stored gas to scan." },
                 { signature: "getGas()", description: "Return the amount of gas stored in the robot." },
                 { signature: "getFreeStorage()", description: "Return the robot's remaining storage capacity." },
+                { signature: "getNearestHostile()", description: "Return the nearest hostile robot within 15 blocks, preferring the player, or None." },
+                { signature: "getTime()", description: "Return elapsed game time in seconds." },
+                { signature: "getWorldRadius()", description: "Return the world's playable radius in pixels." },
+                { signature: "getX() / getY()", description: "Return the robot's current world coordinates." },
+                { signature: "isAtWorldEdge()", description: "Return whether the robot has reached the edge of the playable world." },
+                { signature: "len(value)", description: "Return the length of a string or scan result list." },
                 {
                     signature: "getChatText(index?)",
                     description: `Return public chat text. With no index, return all lines; index 0 is the oldest retained line, up to ${PUBLIC_CHAT_MAX_LINES - 1}. Out-of-range indices return an empty string. Requires a receiving dish.`
@@ -444,6 +452,8 @@ export default class GameConstants {
                 { signature: "getMeterRange()", description: "Estimate how many meters the robot can travel with its current gas and movement setup." },
                 { signature: "hasCpu()", description: "Return whether the robot has a CPU." },
                 { signature: "hasDrill()", description: "Return whether the robot has a drill." },
+                { signature: "random()", description: "Return a random number from 0 up to, but not including, 1." },
+                { signature: "sin(degrees) / cos(degrees)", description: "Return the sine or cosine of an angle in degrees." },
             ],
             note: "Programs also support assignments, if/else, while, return, and user-defined function calls."
         },

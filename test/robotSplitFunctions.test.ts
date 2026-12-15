@@ -22,6 +22,7 @@ function createScene() {
     const scene: any = {
         player: { x: 0, y: 0, setPosition: vi.fn(), body: { reset: vi.fn() } },
         cancelAction: vi.fn(),
+        updateRobotSounds: vi.fn(),
         mainStats: new MainStats(),
         mineSites: [],
         time: { now: 100 }
@@ -109,11 +110,19 @@ describe("robot functions during block transfers", () => {
         const robot = createRobot(scene, [[0, false], [16, true]])
         robot.functions = [{ name: "work", body: "wait(1)", expanded: true }]
         robot.program = { cancel: vi.fn() }
+        robot.goal = xy(20, 30)
+        robot.isDrilling = true
+        robot.wheels = [{ deactivate: vi.fn() }]
+        robot.blocks[0].image.setVelocity = vi.fn()
         const detached = ModularBlock.prototype.disconnect.call(robot.blocks[1], scene, scene.robots, robot)!
 
         expect(detached.functions).toEqual([{ name: "work", body: "wait(1)", expanded: true }])
         expect(robot.functions).toBeNull()
         expect(robot.program.cancel).toHaveBeenCalledOnce()
+        expect(robot.goal).toBeNull()
+        expect(robot.isDrilling).toBe(false)
+        expect(robot.blocks[0].image.setVelocity).toHaveBeenCalledExactlyOnceWith(0, 0)
+        expect(scene.updateRobotSounds).toHaveBeenCalledOnce()
     })
 
     it("shares both robots' functions on weld and retains them on a later split", () => {

@@ -1,24 +1,21 @@
 import type * as Phaser from "phaser"
-import { AUDIO_ASSET_NAMES, BASIC_ASSET_NAMES, BLOCK_NAMES, F0, F1, TWO_FRAME_ASSETS } from "./constants"
+import { F0, F1 } from "./constants"
+import { imageAssetEntries, SoundAssets, type ImageAsset, type SoundAssetKey } from "./AssetManifest"
 
-export function audioAssetUrl(baseUrl: string, asset: string) {
+export function audioAssetUrl(baseUrl: string, asset: SoundAssetKey) {
     return `${baseUrl}assets/audio/${asset}.mp3`
 }
 
+export function loadImageAsset(loader: Phaser.Loader.LoaderPlugin, baseUrl: string, asset: ImageAsset) {
+    const frames = asset.frames === 2 ? [F0, F1] : [""]
+    for (const frame of frames) {
+        loader.image(asset.key + frame, `${baseUrl}assets/${asset.key}${frame}.png`)
+    }
+}
+
 export function loadAssets(loader: Phaser.Loader.LoaderPlugin, baseUrl: string) {
-    const imagePrefix = `${baseUrl}assets/`
-    for (const asset of BASIC_ASSET_NAMES) {
-        loader.image(asset, `${imagePrefix}${asset}.png`)
-    }
-    for (const asset of BLOCK_NAMES) {
-        loader.image(asset, `${imagePrefix}block/${asset}.png`)
-    }
-    for (const asset of TWO_FRAME_ASSETS) {
-        for (const frame of [F0, F1]) {
-            loader.image(asset + frame, `${imagePrefix}${asset}${frame}.png`)
-        }
-    }
-    for (const asset of AUDIO_ASSET_NAMES) {
+    for (const asset of imageAssetEntries()) loadImageAsset(loader, baseUrl, asset)
+    for (const asset of Object.values(SoundAssets)) {
         loader.audio(asset, audioAssetUrl(baseUrl, asset))
     }
 }

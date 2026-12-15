@@ -1,0 +1,9 @@
+{
+  "entry": "main",
+  "functions": [
+    {
+      "name": "main",
+      "body": "while True:\n  scan()\n  target = getNearestHostile()\n  if target != None:\n    shoot(target.x, target.y)\n  wait(1)"
+    }
+  ]
+}

@@ -11,6 +11,7 @@ vi.mock("../bots/ModularRobot", () => ({ default: { create: vi.fn() } }))
 
 import ModularRobot from "../bots/ModularRobot"
 import { BlockDefinition } from "../bots/parts-and-blocks/BlockDefinition"
+import { SoundAssets } from "../main/AssetManifest"
 import {
     grabFreeBlockAtPointer,
     summonFactoryBlock,
@@ -98,7 +99,7 @@ describe("robot interactions", () => {
         scene.robots.splice(0, 1)
         weldAtPointer(scene, source, { worldX: 4, worldY: 0 } as any)
         expect(first.resetHP).toHaveBeenCalledOnce()
-        expect(scene.playSpatialSound).toHaveBeenCalledWith("weld", { x: 5, y: 0 })
+        expect(scene.playSpatialSound).toHaveBeenCalledWith(SoundAssets.weld, { x: 5, y: 0 })
     })
 
     it("places an affordable factory on the block grid and rejects distant actions", () => {
@@ -106,7 +107,9 @@ describe("robot interactions", () => {
         const factory = { addEnemyCollider: vi.fn().mockReturnThis() }
         vi.mocked(ModularRobot.create).mockReturnValue(factory as any)
         summonFactoryBlock(scene, source, { worldX: 19, worldY: 30 } as any)
-        expect(ModularRobot.create).toHaveBeenCalledWith(scene, 16, 32, BlockDefinition.factory)
+        expect(ModularRobot.create).toHaveBeenCalledWith(
+            scene, 16, 32, BlockDefinition.factory, undefined, "player"
+        )
         expect(scene.mainStats.incStone).toHaveBeenCalledWith(-1)
         expect(scene.robots.push).toHaveBeenCalledWith(factory)
         expect(scene.playSpatialSound).toHaveBeenCalledWith("place", { x: 16, y: 32 })

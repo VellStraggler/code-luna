@@ -7,6 +7,7 @@ import { BlockDefinition } from "./BlockDefinition"
 import { GuiState } from "./CpuPart"
 import ModularBlock from "./ModularBlock"
 import { PartDefinition } from "./PartDefinition"
+import { SoundAssets } from "../../main/AssetManifest"
 
 export const PrintStrings = {
     success: GameConstants.text.factoryPrinted,
@@ -125,7 +126,9 @@ export default class FactoryBlock extends ModularBlock {
             this.update(false)
         }
         const position = placement.position
-        const printed = ModularRobot.create(this.scene, position.x, position.y, this.selectedBlock)
+        const printed = ModularRobot.create(
+            this.scene, position.x, position.y, this.selectedBlock, undefined, this.robot.team
+        )
         const block = printed.blocks[0]
         block.printedBy = this
         const parts = [...this.selectedParts]
@@ -147,7 +150,7 @@ export default class FactoryBlock extends ModularBlock {
         }
         this.scene.robots.push(printed)
         this.scene.robots.connectFreshBlocks()
-        this.scene.playSpatialSound("print", this.image.getPosition())
+        this.scene.playSpatialSound(SoundAssets.print, this.image.getPosition())
         return PrintStrings.success
     }
 }

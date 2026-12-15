@@ -3,6 +3,8 @@ import MainScene from "../CodeLuna";
 import GameConstants from "../main/constants";
 import HPImage from "../main/HPImage";
 import { xy } from "../main/XY"
+import { ImageAssets, SoundAssets } from "../main/AssetManifest"
+import { setDrawDepthFromY } from "../main/WorldDepth"
 
 export default class Player extends HPImage {
     playerState: PlayerState = PlayerState.holdingNothing
@@ -23,7 +25,7 @@ export default class Player extends HPImage {
 
     override takeDamage(damageAmount: number) {
         if (this.scene.isSandbox || !this.visible) return
-        this.scene.playSpatialSound("pain", xy(this.x, this.y))
+        this.scene.playSpatialSound(SoundAssets.pain, xy(this.x, this.y))
         super.takeDamage(damageAmount)
     }
 
@@ -31,11 +33,11 @@ export default class Player extends HPImage {
         const gas = this.scene.mainStats.getGas() / 2
         const stone = this.scene.mainStats.getStone() / 2
         if (gas > 0) {
-            this.scene.addResourceDrop(this.x, this.y, "icon-cosmorite", gas)
+            this.scene.addResourceDrop(this.x, this.y, ImageAssets.icons.cosmorite.key, gas)
             this.scene.mainStats.incGas(-gas)
         }
         if (stone > 0) {
-            this.scene.addResourceDrop(this.x, this.y, "icon-lunestone", stone)
+            this.scene.addResourceDrop(this.x, this.y, ImageAssets.icons.lunestone.key, stone)
             this.scene.mainStats.incStone(-stone)
         }
         this.respawn()
@@ -53,7 +55,7 @@ export default class Player extends HPImage {
     }
 
     updateDepth() {
-        if (this.depth !== this.y) this.setDepth(this.y)
+        setDrawDepthFromY(this)
     }
 
     override setTexture(key: string) {
@@ -105,7 +107,7 @@ export default class Player extends HPImage {
         } else {
             this.scene.player.playerState = newState
             if (newState !== PlayerState.holdingNothing && newState !== PlayerState.holdingHandbook) {
-                this.scene.sound.play("select")
+                this.scene.sound.play(SoundAssets.select)
             }
             return true
         }

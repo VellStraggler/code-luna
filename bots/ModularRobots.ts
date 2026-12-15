@@ -7,6 +7,7 @@ import { PartDefinition } from "./parts-and-blocks/PartDefinition"
 import GameConstants, { BLOCK_RES, MINING_RATE_MS } from "../main/constants"
 import ModularBlock from "./parts-and-blocks/ModularBlock"
 import * as Phaser from 'phaser'
+import { RobotTeams } from "../main/RobotTeam"
 
 export default class ModularRobots {
     robots: ModularRobot[]
@@ -160,7 +161,9 @@ export default class ModularRobots {
     }
 
     debug_createRobot(): ModularRobot {
-        let robot = ModularRobot.create(this.scene, 400, 300, BlockDefinition.sleek)
+        let robot = ModularRobot.create(
+            this.scene, 400, 300, BlockDefinition.sleek, undefined, RobotTeams.player
+        )
             .addPart(PartDefinition.partDrill)
             .addPart(PartDefinition.partGun)
             .addBlockType(BlockDefinition.storage, 1, 0)

@@ -3,6 +3,7 @@ import type ModularRobot from "../bots/ModularRobot"
 import GameConstants, { GUI_DEPTH, GUI_MARGIN } from "../main/constants"
 import MyColors from "../main/MyColors"
 import PythonFunctions, { type RobotFunction } from "../main/PythonFunctions"
+import { SoundAssets } from "../main/AssetManifest"
 
 export default class RobotFunctionEditor {
     private element: HTMLDivElement
@@ -45,7 +46,7 @@ export default class RobotFunctionEditor {
         this.viewport = this.element.querySelector<HTMLDivElement>(".function-list")!
         this.element.querySelector<HTMLButtonElement>(".stop-function")!.addEventListener("click", () => {
             this.robot?.program?.cancel()
-            this.scene.sound.play("deselect")
+            this.scene.sound.play(SoundAssets.deselect)
         })
         this.element.querySelector<HTMLButtonElement>(".add-function")!.addEventListener("click", () => {
             if (!this.robot) return
@@ -118,6 +119,7 @@ export default class RobotFunctionEditor {
             <div class="function-error" role="alert" hidden></div>
         `
         const name = row.querySelector<HTMLInputElement>("input")!
+        const parameters = row.querySelector<HTMLElement>(".function-signature span")!
         const play = row.querySelector<HTMLButtonElement>(".play-function")!
         const toggle = row.querySelector<HTMLButtonElement>(".expand-function")!
         const remove = row.querySelector<HTMLButtonElement>(".delete-function")!
@@ -128,6 +130,7 @@ export default class RobotFunctionEditor {
             error.hidden = false
         }
         name.value = definition.name
+        parameters.textContent = `(${definition.parameters?.join(", ") ?? ""})`
         const resizeName = () => name.style.width = `${Math.max(1, name.value.length)}ch`
         resizeName()
         name.addEventListener("input", () => {
@@ -147,7 +150,7 @@ export default class RobotFunctionEditor {
                     error.textContent = message
                     error.hidden = false
                 })
-                this.scene.sound.play("select")
+                this.scene.sound.play(SoundAssets.select)
             } catch (cause) {
                 this.scene.cancelAction()
                 definition.error = cause instanceof Error ? cause.message : String(cause)

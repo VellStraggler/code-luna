@@ -9,6 +9,7 @@ import PythonFunctions from "../main/PythonFunctions"
 
 function createRobot() {
     const robot: any = Object.create(ModularRobot.prototype)
+    robot.team = "player"
     robot.goal = { x: 100, y: 0 }
     robot.blocks = [{ storedGas: 1 }]
     robot.maxSpeed = 1

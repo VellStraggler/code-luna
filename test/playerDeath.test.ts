@@ -39,6 +39,7 @@ vi.mock("../main/HPImage", () => ({
 }))
 
 import Player from "../player/Player"
+import { ImageAssets } from "../main/AssetManifest"
 
 describe("player death", () => {
     it("drops half of each supply and respawns at the base", () => {
@@ -62,8 +63,8 @@ describe("player death", () => {
         player.takeDamage(100)
 
         expect(scene.addResourceDrop.mock.calls).toEqual([
-            [100, 200, "icon-cosmorite", 5],
-            [100, 200, "icon-lunestone", 3]
+            [100, 200, ImageAssets.icons.cosmorite.key, 5],
+            [100, 200, ImageAssets.icons.lunestone.key, 3]
         ])
         expect(scene.mainStats.incGas).toHaveBeenCalledWith(-5)
         expect(scene.mainStats.incStone).toHaveBeenCalledWith(-3)

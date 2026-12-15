@@ -5,6 +5,7 @@ import { PlayerState } from "../player/Player";
 import UIComponent, { type UIObject } from "./UIComponent"
 import UIStatLine, { UIFormattedStatLine, UIIconButton, UIIconStatLine, UIStatButtonLine, UITextButtonLine, UITextLine } from "./StatMessage";
 import UIRow from "./UIRow"
+import { SoundAssets } from "../main/AssetManifest"
 
 export default class UIColumn implements UIComponent {
     private scene: MainScene
@@ -212,7 +213,9 @@ export default class UIColumn implements UIComponent {
     }
 
     public deselectButtons(playSound = true) {
-        if (playSound && this.iconButtons.some(button => button.selected)) this.scene.sound.play("deselect")
+        if (playSound && this.iconButtons.some(button => button.selected)) {
+            this.scene.sound.play(SoundAssets.deselect)
+        }
         this.scene.player.playerState = PlayerState.holdingNothing
         for (const button of this.iconButtons) button.deselect()
     }

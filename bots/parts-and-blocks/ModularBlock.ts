@@ -14,6 +14,7 @@ import ResourceDrop from "../../main/ResourceDrop"
 import MyColors from "../../main/MyColors"
 import { calculateBlockDropResources } from "../../main/gameRules"
 import BlockVisuals from "./BlockVisuals"
+import { ImageAssets, SoundAssets } from "../../main/AssetManifest"
 
 
 export default class ModularBlock extends BaseGameItem {
@@ -148,12 +149,12 @@ export default class ModularBlock extends BaseGameItem {
         const sparkY = (this.image.y + otherBlock.image.y) / 2
         this.robot.position = xy(this.image.x, this.image.y).subtract(this.localPos)
         this.robot.absorb(otherBlock.robot, offset)
-        const spark = this.scene.add.image(sparkX, sparkY, "weld")
+        const spark = this.scene.add.image(sparkX, sparkY, ImageAssets.other.weld.key)
             .setDepth(BLOCK_DEPTH + 1)
         this.scene.uiCamera.ignore(spark)
         this.scene.addWorldObject(spark)
         this.scene.time.delayedCall(FRAME_TIME_MS, () => spark.destroy())
-        this.scene.playSpatialSound("weld", xy(sparkX, sparkY))
+        this.scene.playSpatialSound(SoundAssets.weld, xy(sparkX, sparkY))
         return true
     }
 
@@ -242,12 +243,12 @@ export default class ModularBlock extends BaseGameItem {
         const offset = resources.gas > 0 && resources.stone > 0 ? BLOCK_RES / 2 : 0
         if (resources.gas > 0) {
             this.scene.resourceDrops.push(new ResourceDrop(
-                this.scene, this.image.x - offset, this.image.y, "icon-cosmorite", resources.gas
+                this.scene, this.image.x - offset, this.image.y, ImageAssets.icons.cosmorite.key, resources.gas
             ))
         }
         if (resources.stone > 0) {
             this.scene.resourceDrops.push(new ResourceDrop(
-                this.scene, this.image.x + offset, this.image.y, "icon-lunestone", resources.stone
+                this.scene, this.image.x + offset, this.image.y, ImageAssets.icons.lunestone.key, resources.stone
             ))
         }
     }

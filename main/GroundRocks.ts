@@ -2,6 +2,7 @@ import * as Phaser from "phaser"
 import type MainScene from "../CodeLuna"
 import GameConstants from "./constants"
 import { isRectangleInsideCircle, type CircularWorldBounds } from "./WorldBoundary"
+import { ImageAssets } from "./AssetManifest"
 
 export function createGroundRocks(
     scene: MainScene,
@@ -26,7 +27,9 @@ export function createGroundRocks(
             })
             if (!selected || nearSpawn || (circle && !isRectangleInsideCircle(x, y, tileWidth, tileHeight, circle))) continue
 
-            const rock = rocks.create(x + tileWidth / 2, y + tileHeight / 2, "rocks-tile-overlay")
+            const rock = rocks.create(
+                x + tileWidth / 2, y + tileHeight / 2, ImageAssets.other.rocksTileOverlay.key
+            )
                 .setDepth(ground.depth + 1)
             scene.addWorldObject(rock)
         }
@@ -41,5 +44,6 @@ export function damagePlayerOnGroundRocks(
     if (!walking || delta <= 0 || chance <= 0 || !scene.physics.overlap(scene.player, rocks)) return
     if (Math.random() < chance) {
         scene.player.takeDamage(GameConstants.ground.rockDamagePerSecond * delta / (1000 * chance))
+        scene.cancelPlayerMovement()
     }
 }

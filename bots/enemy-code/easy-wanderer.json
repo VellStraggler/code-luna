@@ -1,0 +1,18 @@
+{
+  "entry": "main",
+  "functions": [
+    {
+      "name": "main",
+      "body": "while True:\n  moveDirection(random() * 360)\n  mineNearbySite()"
+    },
+    {
+      "name": "moveDirection",
+      "parameters": ["degrees"],
+      "body": "moveTo(getX() + cos(degrees) * getWorldRadius() * 2, getY() + sin(degrees) * getWorldRadius() * 2)\nstarted = getTime()\nwhile getTime() - started < 10 and not isAtWorldEdge():\n  wait(0.1)\nstop()"
+    },
+    {
+      "name": "mineNearbySite",
+      "body": "objects = scan()\nindex = 0\nwhile index < len(objects):\n  if objects[index].name == \"icons/cosmorite-ore\":\n    moveTo(objects[index].x, objects[index].y)\n    while not canMine():\n      wait(0.1)\n    while canMine():\n      wait(0.1)\n    return True\n  index = index + 1\nreturn False"
+    }
+  ]
+}
