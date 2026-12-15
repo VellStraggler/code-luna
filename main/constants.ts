@@ -9,6 +9,7 @@ export const PART_GUN_NAME = 'part-gun'
 export const PART_CPU_NAME = 'part-cpu'
 export const PART_DISH_NAME = 'part-receiving-dish'
 export const BLOCK_WHEEL_NAME = 'block/wheel'
+export const BLOCK_TREAD_NAME = 'block/tread'
 export const FACTORY_BLOCK = "factory"
 export const WHEEL_CHASSIS_NAME = 'wheel-chassis'
 export const WELDER_PART = 'part-welder'
@@ -18,7 +19,7 @@ export const F0 = "-f0"
 export const F1 = "-f1"
 
 export const BLOCK_NAMES = [
-    'aluminum','steel', 'factory', 'sleek', 'tread', 'storage', 'frame','null'
+    'aluminum','steel', 'factory', 'sleek', 'storage', 'frame','null'
 ]
 
 export const BASIC_ASSET_NAMES = [
@@ -30,7 +31,8 @@ export const BASIC_ASSET_NAMES = [
 ]
 
 export const TWO_FRAME_ASSETS = [
-    'player/down','player/up','player/right','player/left', PART_DRILL_NAME, BLOCK_WHEEL_NAME, WELDER_PART
+    'player/down','player/up','player/right','player/left', PART_DRILL_NAME, BLOCK_WHEEL_NAME,
+    BLOCK_TREAD_NAME, WELDER_PART
 ]
 
 export const AUDIO_ASSET_NAMES = [

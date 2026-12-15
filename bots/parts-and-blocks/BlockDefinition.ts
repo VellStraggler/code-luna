@@ -1,4 +1,4 @@
-import { BLOCK_WHEEL_NAME, FACTORY_BLOCK } from "../../main/constants";
+import { BLOCK_TREAD_NAME, BLOCK_WHEEL_NAME, FACTORY_BLOCK } from "../../main/constants";
 import IGameItemDefinition from "../contracts/IGameItemDefinition";
 
 export class BlockDefinition implements IGameItemDefinition{
@@ -20,7 +20,7 @@ export class BlockDefinition implements IGameItemDefinition{
     static wheel    = new BlockDefinition(BLOCK_WHEEL_NAME ,0.5 ,2  ,1,0,1,2,0,2)
     static frame    = new BlockDefinition('frame'          ,0.5 ,3  ,1,4,3,1,0.5)
     static storage  = new BlockDefinition('storage'        ,1.5 ,2  ,1,0,2,2,10)
-    static tread    = new BlockDefinition('tread'          ,0.75,2.5,1,0,2,3,0)
+    static tread    = new BlockDefinition(BLOCK_TREAD_NAME,0.75,2.5,1,0,2,3,0,2)
     static factory  = new BlockDefinition(FACTORY_BLOCK    ,2   ,3  ,3,0,3,1,0)
     static sleek    = new BlockDefinition('sleek'          ,2   ,2  ,1,2,3,3,1)
     static unknown  = new BlockDefinition('null')
@@ -30,6 +30,7 @@ export class BlockDefinition implements IGameItemDefinition{
         this.definitionsByAssetKey['aluminum'] = BlockDefinition.aluminum;
         this.definitionsByAssetKey['steel'] = BlockDefinition.steel;
         this.definitionsByAssetKey[BLOCK_WHEEL_NAME] = BlockDefinition.wheel;
+        this.definitionsByAssetKey[BLOCK_TREAD_NAME] = BlockDefinition.tread;
         this.definitionsByAssetKey['tread'] = BlockDefinition.tread;
         this.definitionsByAssetKey['factory'] = BlockDefinition.factory;
         this.definitionsByAssetKey['sleek'] = BlockDefinition.sleek;

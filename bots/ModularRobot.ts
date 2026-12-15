@@ -10,6 +10,8 @@ import IGameFighter from "./contracts/IGameFighter";
 import * as Phaser from 'phaser'
 import CpuPart from "./parts-and-blocks/CpuPart";
 import BlockBuilder from "./parts-and-blocks/builderClasses";
+import BaseWheelBlock from "./parts-and-blocks/BaseWheelBlock";
+import TreadBlock from "./parts-and-blocks/TreadBlock";
 import WheelBlock from "./parts-and-blocks/WheelBlock";
 import GameGeometry from "../main/GameGeometry";
 import FactoryBlock, { PrintStrings } from "./parts-and-blocks/FactoryBlock";
@@ -22,6 +24,12 @@ import {
     proxyRelativePosition
 } from "../main/gameRules";
 import { copyRobotFunctions, mergeRobotFunctions } from "../main/RobotFunctions";
+
+function areBlocksAdjacent(first: ModularBlock, second: ModularBlock) {
+    const dx = Math.abs(first.localPos.x - second.localPos.x)
+    const dy = Math.abs(first.localPos.y - second.localPos.y)
+    return (dx === BLOCK_RES && dy === 0) || (dy === BLOCK_RES && dx === 0)
+}
 
 /**
  * Holds larger robot data, such as the supposed source block,
@@ -42,7 +50,7 @@ export default class ModularRobot implements IGameFighter{
     public isDrilling = false
     private miningBlocked = false
     public guns: ModularPart[] = []
-    public wheels: WheelBlock[] = []
+    public wheels: BaseWheelBlock[] = []
     public factoryBlocks: FactoryBlock[] = []
     public program: PythonFunctions | null = null
     public functions: RobotFunction[] | null = null
@@ -458,14 +466,21 @@ export default class ModularRobot implements IGameFighter{
     }
 
     private updateChassis() {
+        for (const tread of this.blocks) {
+            if (!(tread instanceof TreadBlock)) continue
+            const anchor = tread.weldedToBlock
+            const block = anchor
+                ? this.blocks.includes(anchor) && areBlocksAdjacent(tread, anchor) ? anchor : null
+                : this.blocks.find(other => other !== tread && areBlocksAdjacent(tread, other))
+            if (block) tread.alignToBlock(block)
+        }
+
         for (const wheel of this.blocks) {
             if (!(wheel instanceof WheelBlock)) continue
             wheel.resetChassis()
             for (const block of this.blocks) {
-                if (block instanceof WheelBlock) continue
-                const diff = block.localPos.subtract(wheel.localPos)
-                if ((Math.abs(diff.x) == BLOCK_RES && diff.y == 0) ||
-                    (Math.abs(diff.y) == BLOCK_RES && diff.x == 0)) {
+                if (block instanceof BaseWheelBlock) continue
+                if (areBlocksAdjacent(block, wheel)) {
                     wheel.createChassis(GameGeometry.directionBetween(wheel.localPos, block.localPos))
                 }
             }
@@ -490,10 +505,8 @@ export default class ModularRobot implements IGameFighter{
     }
 
     registerBlock(block: ModularBlock) {
+        if (block instanceof BaseWheelBlock) this.wheels.push(block)
         switch (block.assetKey) {
-            case BLOCK_WHEEL_NAME:
-                this.wheels.push(block as WheelBlock)
-                break
             case FACTORY_BLOCK:
                 this.factoryBlocks.push(block as FactoryBlock)
                 break

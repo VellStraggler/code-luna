@@ -1,4 +1,4 @@
-import GameConstants, { generateId, LASER_DAMAGE, LASER_LIFE, LASER_SPEED, PART_DEPTH } from "../main/constants";
+import GameConstants, { generateId, LASER_DAMAGE, LASER_LIFE, LASER_SPEED } from "../main/constants";
 import MainScene from "../CodeLuna";
 import { XY } from "../main/XY";
 import HPImage from "../main/HPImage";
@@ -33,8 +33,8 @@ export default class LaserShot {
         // place it at the from-Object
         this.image = scene.add.rectangle(
             start.x, start.y, GameConstants.laser.width, GameConstants.laser.height, MyColors.red
-        ).setDepth(PART_DEPTH)
-        scene.addWorldObject(this.image)
+        ).setDepth(start.y)
+        scene.robotVisualLayer.add(this.image)
         this.image.rotation = Math.atan2(this.vec.y, this.vec.x) + Math.PI / 2
 
         scene.uiCamera.ignore(this.image)
@@ -76,6 +76,7 @@ export default class LaserShot {
     update(delta: number) {
         if(this.timeleft > 0 && !this.dead) {
             this.timeleft -= (delta/GameConstants.laser.secondsPerMillisecond)
+            if (this.image.depth !== this.image.y) this.image.setDepth(this.image.y)
         } else {
             this.dead = true
             this.image.destroy()

@@ -103,12 +103,12 @@ export default class ModularRobots {
     connectFreshBlocks() {
         for (const robot of [...this.robots]) {
             for (const block of [...robot.blocks]) {
-                if ((!block.isFresh && block.hp >= block.maxHP) || block.robot !== robot) continue
+                if (!block.isFresh || block.hp < block.maxHP || block.robot !== robot) continue
                 let connected = false
                 for (const otherRobot of [...this.robots]) {
                     if (otherRobot === block.robot) continue
                     for (const other of otherRobot.blocks) {
-                        if (!block.canAutoConnectTo(other)) continue
+                        if (other.hp < other.maxHP || !block.canAutoConnectTo(other)) continue
                         const dx = Math.abs(block.image.x - other.image.x)
                         const dy = Math.abs(block.image.y - other.image.y)
                         const adjacent = (Math.abs(dx - BLOCK_RES) <= 2 && dy < BLOCK_RES / 2) ||

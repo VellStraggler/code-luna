@@ -43,10 +43,11 @@ export default class ModularBlock extends BaseGameItem {
         const position = robot.getPosition()
         const x = position.x + localPos.x
         const y = position.y + localPos.y
+        const isWheelVisual = blockType === BlockDefinition.wheel || blockType === BlockDefinition.tread
 
         super(
             scene,
-            new HPImage(scene, x, y, blockType.assetKey, true, blockType !== BlockDefinition.wheel),
+            new HPImage(scene, x, y, blockType.assetKey, true, !isWheelVisual),
             blockType.assetKey,
             blockType.availableFrames -1
         )
@@ -58,7 +59,7 @@ export default class ModularBlock extends BaseGameItem {
         this.image.setBodySize(BLOCK_RES-2, BLOCK_RES-2, true)
             .setDrag(DEFAULT_DRAG)
             .setDepth(BLOCK_DEPTH)
-        this.visuals = new BlockVisuals(scene, this.image, blockType === BlockDefinition.wheel)
+        this.visuals = new BlockVisuals(scene, this.image, isWheelVisual)
         this.resetHP()
         this.updateFreshness()
     }
@@ -110,14 +111,22 @@ export default class ModularBlock extends BaseGameItem {
     public canAutoConnectTo(other: ModularBlock): boolean {
         if (this.isHeldByPlayer || other.isHeldByPlayer ||
             this.robot === other.robot ||
+            !this.canWeldTo(other) || !other.canWeldTo(this) ||
             (!this.isFresh && !other.isFresh && this.hp >= this.maxHP && other.hp >= other.maxHP)) return false
         if (this.blockType === BlockDefinition.wheel && other.blockType === BlockDefinition.wheel) return false
         return !this.robot.blocks.some(block => block.printedBy?.robot === other.robot) &&
             !other.robot.blocks.some(block => block.printedBy?.robot === this.robot)
     }
 
+    public canWeldTo(_other: ModularBlock): boolean {
+        return true
+    }
+
+    public registerWeld(_other: ModularBlock) {}
+
     public connectRobotAt(otherBlock: ModularBlock): boolean {
-        if (this.isHeldByPlayer || otherBlock.isHeldByPlayer || this.robot === otherBlock.robot) return false
+        if (this.isHeldByPlayer || otherBlock.isHeldByPlayer || this.robot === otherBlock.robot ||
+            !this.canWeldTo(otherBlock) || !otherBlock.canWeldTo(this)) return false
         if (this.blockType === BlockDefinition.wheel && otherBlock.blockType === BlockDefinition.wheel) return false
         if (this.robot.blocks.length < otherBlock.robot.blocks.length) return otherBlock.connectRobotAt(this)
 
@@ -133,6 +142,8 @@ export default class ModularBlock extends BaseGameItem {
             this.robot.blocks.some(existing => existing.localPos.equals(block.localPos.add(offset)))
         )) return false
 
+        this.registerWeld(otherBlock)
+        otherBlock.registerWeld(this)
         const sparkX = (this.image.x + otherBlock.image.x) / 2
         const sparkY = (this.image.y + otherBlock.image.y) / 2
         this.robot.position = xy(this.image.x, this.image.y).subtract(this.localPos)

@@ -55,9 +55,17 @@ vi.mock("../bots/ModularRobot", () => ({ default: class {} }))
 import ModularBlock from "../bots/parts-and-blocks/ModularBlock"
 import MineralDeposit from "../main/MineralDeposit"
 import WheelBlock from "../bots/parts-and-blocks/WheelBlock"
+import BaseWheelBlock from "../bots/parts-and-blocks/BaseWheelBlock"
+import TreadBlock from "../bots/parts-and-blocks/TreadBlock"
 import { BlockDefinition } from "../bots/parts-and-blocks/BlockDefinition"
 import { PartDefinition } from "../bots/parts-and-blocks/PartDefinition"
-import GameConstants, { BLOCK_DEPTH, BLOCK_FRESHNESS_MS, BOX_SHADOW_CORNER_OFFSET, DRILL_DEPTH } from "../main/constants"
+import GameConstants, {
+    BLOCK_DEPTH,
+    BLOCK_FRESHNESS_MS,
+    BOX_SHADOW_CORNER_OFFSET,
+    DRILL_DEPTH,
+    ENERGY_MS_PER_WHEEL
+} from "../main/constants"
 import MyColors from "../main/MyColors"
 import { xy } from "../main/XY"
 
@@ -219,6 +227,32 @@ describe("block shadows", () => {
         expect(visuals.layer.children).toContain(wheel.image)
         expect(wheel.image.texture.key).toBe("block/wheel-f0")
         expect(wheel.image.rotation).toBe(Math.PI / 2)
+    })
+
+    it("uses the shared animated wheel behavior without chassis or rotation for treads", () => {
+        const { scene, images } = createScene()
+        const robot = {
+            getPosition: () => xy(100, 200),
+            hasCpu: () => false,
+            movingDirectionRadians: Math.PI / 2
+        }
+        const tread = new TreadBlock(scene, xy(), robot as any)
+
+        expect(tread).toBeInstanceOf(BaseWheelBlock)
+        expect(tread.maxFrame).toBe(1)
+        expect(tread.image.texture.key).toBe("block/tread-f1")
+        expect(BlockDefinition.fromAssetKey("tread")).toBe(BlockDefinition.tread)
+        expect((tread as any).visuals.faces).toEqual([tread.image])
+        tread.activate()
+        expect(tread.getEnergyUse()).toBe(ENERGY_MS_PER_WHEEL)
+        tread.image.body = { velocity: { length: () => 0 } } as any
+        tread.image.updateShadow = vi.fn()
+        const setRotation = vi.spyOn(tread.image, "setRotation")
+
+        tread.update()
+
+        expect(setRotation).not.toHaveBeenCalled()
+        expect(images.some(image => image.texture.key === "wheel-chassis")).toBe(false)
     })
 })
 

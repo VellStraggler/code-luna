@@ -6,7 +6,35 @@ vi.mock("../main/HPImage", () => ({ default: class {} }))
 import ModularRobots from "../bots/ModularRobots"
 
 describe("automatic block welding", () => {
-    it("connects an old damaged block to an old intact block", () => {
+    it("connects a fresh intact block to an old intact block", () => {
+        const freshRobot: any = { blocks: [] }
+        const oldRobot: any = { blocks: [] }
+        const fresh = {
+            robot: freshRobot,
+            isFresh: true,
+            hp: 2,
+            maxHP: 2,
+            image: { x: 0, y: 0 },
+            canAutoConnectTo: vi.fn(() => true)
+        }
+        const old = {
+            robot: oldRobot,
+            hp: 2,
+            maxHP: 2,
+            image: { x: 16, y: 0 },
+            connectRobotAt: vi.fn(() => true)
+        }
+        freshRobot.blocks.push(fresh)
+        oldRobot.blocks.push(old)
+        const robots: any = Object.create(ModularRobots.prototype)
+        robots.robots = [freshRobot, oldRobot]
+
+        robots.connectFreshBlocks()
+
+        expect(old.connectRobotAt).toHaveBeenCalledExactlyOnceWith(fresh)
+    })
+
+    it("does not connect a damaged block to an old intact block", () => {
         const damagedRobot: any = { blocks: [] }
         const intactRobot: any = { blocks: [] }
         const damaged = {
@@ -32,6 +60,34 @@ describe("automatic block welding", () => {
 
         robots.connectFreshBlocks()
 
-        expect(intact.connectRobotAt).toHaveBeenCalledExactlyOnceWith(damaged)
+        expect(intact.connectRobotAt).not.toHaveBeenCalled()
+    })
+
+    it("does not connect a fresh intact block to a damaged block", () => {
+        const freshRobot: any = { blocks: [] }
+        const damagedRobot: any = { blocks: [] }
+        const fresh = {
+            robot: freshRobot,
+            isFresh: true,
+            hp: 2,
+            maxHP: 2,
+            image: { x: 0, y: 0 },
+            canAutoConnectTo: vi.fn(() => true)
+        }
+        const damaged = {
+            robot: damagedRobot,
+            hp: 1,
+            maxHP: 2,
+            image: { x: 16, y: 0 },
+            connectRobotAt: vi.fn(() => true)
+        }
+        freshRobot.blocks.push(fresh)
+        damagedRobot.blocks.push(damaged)
+        const robots: any = Object.create(ModularRobots.prototype)
+        robots.robots = [freshRobot, damagedRobot]
+
+        robots.connectFreshBlocks()
+
+        expect(damaged.connectRobotAt).not.toHaveBeenCalled()
     })
 })

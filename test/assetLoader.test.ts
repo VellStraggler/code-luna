@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
 import { audioAssetUrl, loadAssets } from "../main/AssetLoader"
-import { AUDIO_ASSET_NAMES } from "../main/constants"
+import { AUDIO_ASSET_NAMES, BLOCK_NAMES, TWO_FRAME_ASSETS } from "../main/constants"
 
 describe("asset loading", () => {
     it("loads each audio name as an mp3 under the configured base URL", () => {
@@ -24,5 +24,9 @@ describe("asset loading", () => {
         expect(loader.image).toHaveBeenCalledWith("factory", "/game/assets/block/factory.png")
         expect(loader.image).toHaveBeenCalledWith("player/down-f0", "/game/assets/player/down-f0.png")
         expect(loader.image).toHaveBeenCalledWith("player/down-f1", "/game/assets/player/down-f1.png")
+        expect(loader.image).toHaveBeenCalledWith("block/tread-f0", "/game/assets/block/tread-f0.png")
+        expect(loader.image).toHaveBeenCalledWith("block/tread-f1", "/game/assets/block/tread-f1.png")
+        expect(BLOCK_NAMES).not.toContain("tread")
+        expect(TWO_FRAME_ASSETS).toContain("block/tread")
     })
 })

@@ -8,6 +8,7 @@ import ModularBlock from "./ModularBlock";
 import { ModularPart } from "./ModularPart";
 import WheelBlock from "./WheelBlock";
 import FactoryBlock from "./FactoryBlock";
+import TreadBlock from "./TreadBlock";
 
 export default class BlockBuilder {
     public static new(scene: MainScene, offset:XY, blockType: BlockDefinition, robot: ModularRobot): ModularBlock {
@@ -15,8 +16,9 @@ export default class BlockBuilder {
             case (BlockDefinition.factory):
                 return new FactoryBlock(scene, offset, robot)
             case (BlockDefinition.wheel):
-                return new WheelBlock(scene, offset,
-                    robot)
+                return new WheelBlock(scene, offset, robot)
+            case (BlockDefinition.tread):
+                return new TreadBlock(scene, offset, robot)
             default:
                 return new ModularBlock(scene, offset,
                     blockType, robot)

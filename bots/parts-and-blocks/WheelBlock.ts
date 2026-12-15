@@ -1,12 +1,12 @@
 import MainScene from "../../CodeLuna";
-import { BLOCK_DEPTH, Dirs, ENERGY_MS_PER_WHEEL, WHEEL_CHASSIS_NAME } from "../../main/constants";
+import { BLOCK_DEPTH, Dirs, WHEEL_CHASSIS_NAME } from "../../main/constants";
 import { XY } from "../../main/XY";
 import ModularRobot from "../ModularRobot";
 import { BlockDefinition } from "./BlockDefinition";
-import ModularBlock from "./ModularBlock";
+import BaseWheelBlock from "./BaseWheelBlock";
 import * as Phaser from 'phaser'
 
-export default class WheelBlock extends ModularBlock {
+export default class WheelBlock extends BaseWheelBlock {
     chassisImages: Partial<Record<Dirs, Phaser.GameObjects.Image>> = {}
 
     constructor(scene: MainScene, position: XY, robot: ModularRobot) {
@@ -70,23 +70,7 @@ export default class WheelBlock extends ModularBlock {
     }
     
     private determineChassisRotation(dir: Dirs): number {
-        // The chassis artwork points down before rotation.
-        let baseRotation = 0
-        switch (dir) {
-            case (Dirs.left):
-                baseRotation = 1
-                break
-            case (Dirs.right):
-                baseRotation = 3
-                break
-            case (Dirs.up):
-                baseRotation = 2
-                break
-            default: //down
-                break
-        }
-        
-        return Math.PI/2 * baseRotation
+        return this.rotationForDirection(dir)
     }
 
     update(animate: boolean = false) {
@@ -101,12 +85,5 @@ export default class WheelBlock extends ModularBlock {
             this.updateFreshness()
         }
 
-    }
-
-    override getEnergyUse() {
-        if (this.isActive) {
-            return ENERGY_MS_PER_WHEEL
-        }
-        return 0
     }
 }
