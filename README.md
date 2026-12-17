@@ -5,7 +5,10 @@ Install dependencies with `npm install`, then start the game with `./bin/run.sh`
 Run unit tests with ```npm test``` and type checks with ```npm run typecheck```. Test files live in ```test/``` and are not included in the production bundle.
 Debug mode uses the original spawn positions and starter robot. Production builds always use the normal starting layout.
 
-## Language(s)/Framework(s): 
+## Current Design:
+Typescript in Phaser on static GitHub Pages site with a local cache.
+
+## Future Design: 
 Typescript in Phaser, ported to desktop with Electron, backend server running in C# on AWS EC2
 
 ## Basic Description:
@@ -13,7 +16,7 @@ StarCraft but using programmable, modular robots. Collect gas and stone from met
 
 ## Basic Architecture: 
 - Robot programs use a bounded, Python-like interpreter updated with the game loop.
-- Web-based game with framerate capped at 60 fps. Simple graphics
+- Web-based game at 60 fps. Simple graphics
 - Write so that rendering and update information are entirely separate jobs (decoupled for future backend design with an EC2)
 
 ## Robot programs
@@ -51,15 +54,26 @@ reload; running programs do not resume. Instruction and call-depth limits stop
 runaway programs.
 
 ## BUGS:
-- guns without CPUs still fire
+- some images have outlines where there should be transparency
+- Dark side of moon is just a circle, should be pretty arc.
+- user can add more than capacity on a robot.
+
+## TODOS:
+- Earth to be on background camera that never moves
+- Welding tool becomes mouse icon when equipped, leaving empty box
+- Same with factory block
+- Laser gun produces target icon for shooting.
+
+## NEED TO TEST:
+- Add ability to scan with 360 camera, which returns a list of objects seen within a 15-block radius. Not robots specifically, but blocks and their parts, dropped items, rocky zones, bases, and crystals. In user code this will be a simple object class that contains a string name of the object and its location on the map. You already have a new part-camera image, but a scan should cost half as much as a laser shot.
+- All robots should now store a team tag. Robots made by robots inherit their team. Start with three teams: player, neutral, and enemy. Any non-player-team robot cannot use energy and is always at empty storage capacity. You may do this by resetting the storage each frame. Add a button centered over the first monitor, which says CONVERT. This is the only way a user can gain access to the robots code as well, so there should be a green-transparent overlay over that monitor behind the convert button.
+- Ensure a scan does not include any blocks/parts from the source robot doing the scan.
+- If a user has a tool equipped, it currently does not get to see monitor open notifier buttons hovering over blocks. Instead, let’s have clicking on these override the tool behavior and open the monitor instead. This means clicks should be consumed, with open-monitor buttons and open screens taking precedence over tool actions. Let’s no longer un-equip tools when monitors are opened or anything is clicked either.
 
 ## Graphical Features
 ### Not Implemented
-- HTML UI with text entry for code
 - Players, blocks, and parts can have idle animations
-- Players, blocks, and parts can have active animations
 - Explosions when blocks/parts are destroyed
-- Shadows on everything would be nice
 
 ## Shooting Mechanics
 ### Implemented:
@@ -70,17 +84,15 @@ runaway programs.
 - lasers have a cost and cannot be fired when you can't pay
 - Lone blocks are destroyed when fired upon
 - Health is taken into account for damage 2-fold
-### Not Implemented:
 - Health is restored for newly-broken-off parts
 - Lasers fire from the gun itself, not just the origin of the robot
 - Blocks can be reduced to minerals
-- Damaged blocks show their health bar after being hit
+### Not Implemented:
 
 ## World Mechanics
 ### Implemented:
 - Five meteorite landing sites are found across the world
 - Meteorites go into mining mode when touching a player or bot
-- Simple tiling ground texture
 ### Not Implemented:
 - Multiple meteorite landing sites determined by player count
 - Top-down player view that lazily follows the mouse
@@ -93,31 +105,10 @@ runaway programs.
 - Robots maintain functionality of residual pieces and parts
 - non-wheeled robots cannot be moved
 - singular blocks have a high level of force resistance
-### Not Implemented:
-- Actions are determined by the CPU
-- bug where sending them somewhere repeatedly increases the gas cost for no reason
-
-## Parent Classes:
-- ModularPart:
-    - researchLevel (1 to 3)
-    - Attaches to a ModularBlock
-- ModularBlock
-    - researchLevel (1 to 3)
-        - Higher level gives access to smaller, lighter frames
-        - Also allows for more ModularParts to be attached to one block
-- Material
-    - Stone
-    - Gas
-    - Bulkstone (Has both)
 
 ## Asset Addition Protocol:
 When adding an asset, add it to ```constants.ts``` as well.
 If it has multiple frames, these must also be added.
 
 ## Next steps:
-1. arrowToBase icon with distance
-1. Wheels spin based on direction 
-1. Shadow layer
 1. Minerals on top of meteor hole
-1. Fix the evaluate method to stop rerunning all the time. Only on geometry changes
-    1. maybe break up the evaluate into submethods and only call some sometimes.
