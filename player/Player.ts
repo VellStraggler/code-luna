@@ -1,14 +1,23 @@
 import CpuPart from "../bots/parts-and-blocks/CpuPart";
 import MainScene from "../CodeLuna";
-import GameConstants from "../main/constants";
+import GameConstants, { STARTING_HEALTH } from "../main/constants";
 import HPImage from "../main/HPImage";
 import { xy } from "../main/XY"
 import { ImageAssets, SoundAssets } from "../main/AssetManifest"
 import { setDrawDepthFromY } from "../main/WorldDepth"
+import { triggerHint } from "../main/Hints"
 
 export default class Player extends HPImage {
-    playerState: PlayerState = PlayerState.holdingNothing
+    private currentPlayerState = PlayerState.holdingNothing
     closestCPU: CpuPart | null = null
+
+    get playerState() {
+        return this.currentPlayerState
+    }
+
+    set playerState(state: PlayerState) {
+        this.currentPlayerState = state
+    }
 
     constructor(scene: MainScene, x: number, y: number, texture: string) {
         super(scene, x, y, texture)
@@ -27,6 +36,14 @@ export default class Player extends HPImage {
         if (this.scene.isSandbox || !this.visible) return
         this.scene.playSpatialSound(SoundAssets.pain, xy(this.x, this.y))
         super.takeDamage(damageAmount)
+        const hp = typeof this.getHP === "function" ? this.getHP() : STARTING_HEALTH
+        if (hp > 0 && hp < STARTING_HEALTH / 2) {
+            triggerHint(
+                this.scene.chat,
+                "low-health",
+                "[hint] You're very close to death! Get back to your base to get fixed up"
+            )
+        }
     }
 
     protected override onDeath() {
@@ -97,7 +114,15 @@ export default class Player extends HPImage {
         return this.togglePlayerState(PlayerState.holdingWelder)
     }
     toggleHoldingFactoryBlock() {
-        return this.togglePlayerState(PlayerState.holdingFactoryBlock)
+        const equipped = this.togglePlayerState(PlayerState.holdingFactoryBlock)
+        if (equipped) {
+            triggerHint(
+                this.scene.chat,
+                "factory-block-equipped",
+                "[hint] Place a factory block (item 3) to start building robots!"
+            )
+        }
+        return equipped
     }
 
     togglePlayerState(newState: PlayerState) {
@@ -112,6 +137,7 @@ export default class Player extends HPImage {
             return true
         }
     }
+
 }
 
 export enum PlayerState {

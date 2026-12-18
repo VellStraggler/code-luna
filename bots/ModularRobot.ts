@@ -20,6 +20,7 @@ import {
     accumulateMovementIdleMs,
     canContinueMining,
     getMovementIdleSample,
+    isBaseRobotConfiguration,
     metersToPixels,
     proxyRelativePosition
 } from "../main/gameRules";
@@ -257,6 +258,7 @@ export default class ModularRobot implements IGameFighter{
 
         for (const component of components) {
             if (component !== retained) {
+                for (const block of component) block.expireFreshness()
                 this.scene.robots.push(ModularRobot.createFromBlocks(this.scene, component))
             }
         }
@@ -363,6 +365,7 @@ export default class ModularRobot implements IGameFighter{
 
     /** Based on objectCounts, which goes off of object names */
     private evaluateAbilities() {
+        this.canCreate = isBaseRobotConfiguration(this.blocks)
         for(const [name, count] of Object.entries(this.objectCounts)) {
             const blockType = BlockDefinition.fromAssetKey(name)
             if(blockType !== BlockDefinition.unknown) {
@@ -889,8 +892,10 @@ export default class ModularRobot implements IGameFighter{
                 this.latestDrillPart?.deactivate()
                 this.latestDrillPart = drill
                 drill.activate()
-                this.storedGas += minedAmount * GAS_MINE_RATE
-                this.storedStone += minedAmount * STONE_MINE_RATE
+                if (this.team === RobotTeams.player) {
+                    this.storedGas += minedAmount * GAS_MINE_RATE
+                    this.storedStone += minedAmount * STONE_MINE_RATE
+                }
                 site.takeDamage(minedAmount)
                 this.isDrilling = true
             } else {

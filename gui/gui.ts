@@ -1,7 +1,26 @@
 import * as Phaser from "phaser"
 import MainStats from "../player/MainStats"
 import MainScene from "../CodeLuna"
-import GameConstants, { BLOCK_RES, HIDE_POS, GUI_DEPTH, WINDOW, GUI_SIZE, GUI_SECONDARY_SIZE, GUI_MARGIN, MONITOR_GAP, TEXT_SPACING, TOOLBOX_WIDTH, TOOLBOX_SPACING, FACTORY_BLOCK, PART_GUN_NAME, WELDER_PART, F0, RESOURCE_TRANSFER_AMOUNT, RESOURCE_TRANSFER_INTERVAL_MS } from "../main/constants"
+import GameConstants, {
+    BLOCK_RES,
+    FACTORY_BLOCK,
+    F0,
+    GUI_DEPTH,
+    GUI_MARGIN,
+    GUI_SECONDARY_SIZE,
+    GUI_SIZE,
+    HIDE_POS,
+    MONITOR_GAP,
+    PART_GUN_NAME,
+    RESOURCE_TRANSFER_AMOUNT,
+    RESOURCE_TRANSFER_INTERVAL_MS,
+    SHADOW_DEPTH,
+    TEXT_SPACING,
+    TOOLBOX_SPACING,
+    TOOLBOX_WIDTH,
+    WELDER_PART,
+    WINDOW
+} from "../main/constants"
 import MyColors from "../main/MyColors"
 import ModularRobot from "../bots/ModularRobot"
 import CpuPart, { GuiState } from "../bots/parts-and-blocks/CpuPart"
@@ -17,6 +36,8 @@ import { getAcceleratedHoldBatch, isStorageCapacityReached } from "../main/gameR
 import GameSpeedSlider from "../main/GameSpeedSlider"
 import { ImageAssets, SoundAssets } from "../main/AssetManifest"
 import { RobotTeams } from "../main/RobotTeam"
+import ToolCursor from "../ui-components/ToolCursor"
+import createSmokeEffect, { createSmokeBurst } from "../main/SmokeEffect"
 
 type RobotResource = "storedStone" | "storedGas"
 type NotifierTarget = CpuPart | FactoryBlock
@@ -67,6 +88,7 @@ export default class GUI {
     private monitorOpen = false
 
     public playerTools!: UIColumn
+    private toolCursor!: ToolCursor
 
     public messageOpenRobotGUI!: Phaser.GameObjects.Text
     public robotOfCPU: ModularRobot | null = null
@@ -99,6 +121,7 @@ export default class GUI {
         this.mainStats = mainStats
 
         this.initHud()
+        this.toolCursor = new ToolCursor(this.scene)
         this.chatPanel = new RobotChatPanel(this.scene, this.scene.chat)
         this.initMonitor()
         this.initPlayerTools()
@@ -434,7 +457,13 @@ export default class GUI {
     }
 
     update() {
-        if (this.isSuppressed) return
+        if (this.isSuppressed) {
+            this.toolCursor.setVisible(false)
+            this.playerTools.iconButtons[1].restoreIcon()
+            this.playerTools.iconButtons[2].restoreIcon()
+            return
+        }
+        this.updateToolPointer()
         if (this.baseMonitorDismissed && !this.scene.physics.overlap(this.scene.player, this.scene.playerBase)) {
             this.baseMonitorDismissed = false
         }
@@ -474,6 +503,20 @@ export default class GUI {
         this.updateConversionOverlay()
         this.updateBaseArrow()
         this.updateHandbookMonitorLayer()
+    }
+
+    private updateToolPointer() {
+        const state = this.scene.player.playerState
+        const pointer = this.scene.input.activePointer
+        const welderButton = this.playerTools.iconButtons[1]
+        const factoryButton = this.playerTools.iconButtons[2]
+
+        if (state === PlayerState.holdingWelder) welderButton.followPointer(pointer.x, pointer.y)
+        else welderButton.restoreIcon()
+        if (state === PlayerState.holdingFactoryBlock) factoryButton.followPointer(pointer.x, pointer.y)
+        else factoryButton.restoreIcon()
+
+        this.toolCursor.update(state === PlayerState.holdingGun ? state : PlayerState.holdingNothing)
     }
 
     public updateRobotGUI() {
@@ -695,19 +738,40 @@ export default class GUI {
             true,
             "right"
         )
-            .addIconButton(ImageAssets.tools.laser.key, () => this.scene.player.toggleHoldingGun())
-            .addIconButton(ImageAssets.tools.welder.key, () => this.scene.player.toggleHoldingWelder())
-            .addIconButton(FACTORY_BLOCK, () => this.scene.player.toggleHoldingFactoryBlock())
-            .addIconButton(ImageAssets.other.closedBook.key, () => {
+            .addIconButton(
+                ImageAssets.tools.laser.key, () => this.scene.player.toggleHoldingGun(),
+                true, () => {
+                    if (this.scene.player.playerState === PlayerState.holdingGun) {
+                        this.scene.player.playerState = PlayerState.holdingNothing
+                    }
+                }, "laser gun"
+            )
+            .addIconButton(
+                ImageAssets.tools.welder.key, () => this.scene.player.toggleHoldingWelder(),
+                true, () => {
+                    if (this.scene.player.playerState === PlayerState.holdingWelder) {
+                        this.scene.player.playerState = PlayerState.holdingNothing
+                    }
+                }, "weld tool"
+            )
+            .addIconButton(
+                FACTORY_BLOCK, () => this.scene.player.toggleHoldingFactoryBlock(),
+                true, () => {
+                    if (this.scene.player.playerState === PlayerState.holdingFactoryBlock) {
+                        this.scene.player.playerState = PlayerState.holdingNothing
+                    }
+                }, "place factory block"
+            )
+            .addIconButton(ImageAssets.tools.closedBook.key, () => {
                 this.scene.player.playerState = PlayerState.holdingHandbook
                 this.scene.sound.play(SoundAssets.select)
                 this.handbook.setVisible(true)
                 this.bringBookForward()
-                this.playerTools.iconButtons[3].setIcon(ImageAssets.other.openBook.key)
+                this.playerTools.iconButtons[3].setIcon(ImageAssets.tools.openBook.key)
                 return true
             }, false, () => {
                 if (this.handbook.isVisible) this.closeBook()
-            })
+            }, "open book")
     }
 
     private initCpuGUI() {
@@ -1048,7 +1112,8 @@ export default class GUI {
         const uiLayer = this.scene.add.layer(this.hud.getAsGameObjects())
         uiLayer.add([
             ...(this.gameSpeedSlider?.getGameObjects() ?? []),
-            this.menuButton, this.baseArrow, ...this.playerTools.getAsGameObjects()
+            this.menuButton, this.baseArrow, ...this.playerTools.getAsGameObjects(),
+            this.toolCursor.getGameObject()
         ])
         uiLayer.add(this.monitorContainer)
         return uiLayer
@@ -1056,10 +1121,15 @@ export default class GUI {
 
     public setPaused(paused: boolean) {
         if (paused) {
+            this.toolCursor.setVisible(false)
+            this.playerTools.iconButtons[1].restoreIcon()
+            this.playerTools.iconButtons[2].restoreIcon()
             this.closeMonitor()
             if (this.handbook.isVisible) this.closeBook()
             this.launchHold = null
             this.resourceTransferHold = null
+        } else {
+            this.updateToolPointer()
         }
         this.chatPanel.element.hidden = paused
         this.menuButtonElement.hidden = paused
@@ -1119,7 +1189,7 @@ export default class GUI {
     public closeBook() {
         this.handbook.setVisible(false)
         const bookButton = this.playerTools.iconButtons[3]
-        bookButton.setIcon(ImageAssets.other.closedBook.key)
+        bookButton.setIcon(ImageAssets.tools.closedBook.key)
         if (this.scene.player.playerState === PlayerState.holdingHandbook) {
             this.scene.player.playerState = PlayerState.holdingNothing
         }
@@ -1183,7 +1253,9 @@ export default class GUI {
         this.launchAmount = 0
         const bounds = this.scene.playerBase.getBounds()
         const rocket = this.scene.add.image(
-            bounds.left + bounds.width / 4, bounds.top, ImageAssets.other.rocket.key
+            bounds.left + bounds.width / 4, bounds.top, ImageAssets.misc.rocket.key
+        ).setDepth(
+            this.scene.playerBase.depth - GameConstants.game.rocketDepthBehindBase
         )
         this.scene.addWorldObject(rocket)
         this.launchCountdown.hidden = false
@@ -1194,12 +1266,56 @@ export default class GUI {
         this.scene.time.delayedCall(3000, () => {
             this.launchCountdown.textContent = "Lift-off"
             this.launchCountdown.style.transform = "translate(-50%, -50%) scale(0.75)"
+            const shadowBase = rocket.getBottomCenter()
+            const rocketShadow = this.scene.add.image(
+                shadowBase.x,
+                shadowBase.y,
+                ImageAssets.effects.boxShadow.key
+            )
+                .setAlpha(GameConstants.game.rocketShadowAlpha)
+                .setDepth(SHADOW_DEPTH)
+            this.scene.addWorldObject(rocketShadow)
+            this.scene.tweens.add({
+                targets: rocketShadow,
+                y: shadowBase.y -
+                    GameConstants.game.rocketLaunchHeightBlocks *
+                        BLOCK_RES * GameConstants.game.rocketShadowTravelFactor,
+                duration: GameConstants.game.rocketLaunchDurationMs,
+                ease: "Cubic.easeIn"
+            })
+            this.scene.tweens.add({
+                targets: rocketShadow,
+                scaleX: 0,
+                scaleY: 0,
+                duration: GameConstants.game.rocketShadowLifetimeMs,
+                ease: "Linear",
+                onComplete: () => rocketShadow.destroy()
+            })
+            const createRocketSmoke = () => {
+                const base = rocket.getBottomCenter()
+                createSmokeEffect(this.scene, base.x, base.y)
+            }
+            createRocketSmoke()
+            let smokeTimer: Phaser.Time.TimerEvent | null = null
+            smokeTimer = this.scene.time.addEvent({
+                delay: GameConstants.game.rocketSmokeIntervalMs,
+                loop: true,
+                callback: () => {
+                    if (!rocket.active) {
+                        smokeTimer?.remove(false)
+                        return
+                    }
+                    createRocketSmoke()
+                }
+            })
             this.scene.tweens.add({
                 targets: rocket,
                 y: rocket.y - GameConstants.game.rocketLaunchHeightBlocks * BLOCK_RES,
                 alpha: 0,
                 duration: GameConstants.game.rocketLaunchDurationMs,
+                ease: "Cubic.easeIn",
                 onComplete: () => {
+                    smokeTimer?.remove(false)
                     const previousGas = this.mainStats.gasToShip
                     this.mainStats.gasToShip += amount
                     rocket.destroy()

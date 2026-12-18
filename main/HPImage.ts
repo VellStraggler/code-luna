@@ -32,7 +32,7 @@ export default class HPImage extends Phaser.Physics.Arcade.Image implements IGam
         
         if (hasShadow) {
             this.shadow = scene.physics.add.image(
-                x, y, useBoxShadow ? ImageAssets.other.boxShadow.key : texture
+                x, y, useBoxShadow ? ImageAssets.effects.boxShadow.key : texture
             )
                 .setTint(MyColors.black)
                 .setAlpha(0.3)

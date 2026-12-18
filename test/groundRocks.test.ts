@@ -16,7 +16,11 @@ vi.mock("phaser", () => ({
 import { createGroundRocks, damagePlayerOnGroundRocks } from "../main/GroundRocks"
 import { randomizeGroundTiles } from "../main/GroundTiles"
 import { type CircularWorldBounds } from "../main/WorldBoundary"
-import { randomMineralPosition, startingPositions } from "../main/WorldLayout"
+import {
+    meteoriteMinimumCenterDistance,
+    randomMineralPosition,
+    startingPositions
+} from "../main/WorldLayout"
 import GameConstants, { BASE_POS } from "../main/constants"
 import { ImageAssets } from "../main/AssetManifest"
 
@@ -68,7 +72,7 @@ describe("ground rocks", () => {
             expect(rock.x + 32).toBeLessThanOrEqual(1000)
             expect(rock.y - 32).toBeGreaterThanOrEqual(-1000)
             expect(rock.y + 32).toBeLessThanOrEqual(1000)
-            expect(rock.key).toBe(ImageAssets.other.rocksTileOverlay.key)
+            expect(rock.key).toBe(ImageAssets.misc.rocksTileOverlay.key)
             expect(rock.depth).toBe(-99)
         }
     })
@@ -201,6 +205,20 @@ describe("ground rocks", () => {
                 { left: -100, right: 100, top: -100, bottom: 100 }, 20, 20, circle
             )
             expect(Math.hypot(position.x, position.y) + Math.hypot(10, 10)).toBeLessThanOrEqual(circle.radius)
+            expect(random).toHaveBeenCalledTimes(4)
+        })
+
+        it("allows only the first of the first five meteorites inside the center radius", () => {
+            expect([0, 1, 2, 3, 4, 5, 6].map(meteoriteMinimumCenterDistance))
+                .toEqual([undefined, 1000, 1000, 1000, 1000, undefined, undefined])
+
+            const random = vi.spyOn(Math, "random")
+                .mockReturnValueOnce(0.5).mockReturnValueOnce(0.5)
+                .mockReturnValueOnce(0.9).mockReturnValueOnce(0.5)
+            const circle = { x: 0, y: 0, radius: 2500 }
+            const position = randomMineralPosition(bounds, 16, 16, circle, 1000)
+
+            expect(Math.hypot(position.x, position.y)).toBeGreaterThanOrEqual(1000)
             expect(random).toHaveBeenCalledTimes(4)
         })
     })

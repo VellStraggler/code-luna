@@ -1,6 +1,9 @@
 import {XY, xy} from "../../main/XY"
 import { PartDefinition } from "./PartDefinition";
-import { BLOCK_RES, DRILL_DEPTH, DRILL_TARGET_RANGE_METERS, F0, PART_DEPTH, PART_DRILL_NAME, WELDER_PART } from "../../main/constants";
+import {
+    BLOCK_RES, DRILL_DEPTH, DRILL_TARGET_RANGE_METERS, F0, PART_CPU_NAME, PART_DEPTH,
+    PART_DRILL_NAME, WELDER_PART
+} from "../../main/constants";
 import ModularBlock from "./ModularBlock";
 import IGameItem from "../contracts/IGameItem";
 import MainScene from "../../CodeLuna";
@@ -44,7 +47,24 @@ export class ModularPart extends BaseGameItem {
     }
 
     assignPosition(spots:number ,index:number) {
-        this.localPos = ModularPart.localPoses[spots-1][index]
+        const positions = ModularPart.localPoses[spots - 1]
+        if (this.assetKey === PART_CPU_NAME) {
+            this.localPos = xy()
+            return
+        }
+
+        const positionedParts = this.parentBlock.modularParts
+            .filter(part => part.assetKey !== PART_DRILL_NAME)
+        const cpuIndex = positionedParts.findIndex(part => part.assetKey === PART_CPU_NAME)
+        const centerIndex = positions.findIndex(position => position.x === 0 && position.y === 0)
+        if (cpuIndex < 0 || centerIndex < 0) {
+            this.localPos = positions[index]
+            return
+        }
+
+        const adjustedIndex = index > cpuIndex ? index - 1 : index
+        const availablePositions = positions.filter((_, positionIndex) => positionIndex !== centerIndex)
+        this.localPos = availablePositions[adjustedIndex] ?? positions[index]
     }
 
     override rotate(amount: number = 0) {

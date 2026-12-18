@@ -9,9 +9,12 @@ vi.mock("../bots/parts-and-blocks/CpuPart", () => ({ GuiState: { closed: 0 } }))
 vi.mock("../bots/ModularRobot", () => ({ default: { create: vi.fn() } }))
 
 import ModularRobot from "../bots/ModularRobot"
+import ModularRobots from "../bots/ModularRobots"
 import FactoryBlock, { PrintStrings } from "../bots/parts-and-blocks/FactoryBlock"
 import { ModularPart } from "../bots/parts-and-blocks/ModularPart"
 import { PartDefinition } from "../bots/parts-and-blocks/PartDefinition"
+import { BlockDefinition } from "../bots/parts-and-blocks/BlockDefinition"
+import { RobotTeams } from "../main/RobotTeam"
 
 function printParts(parts: PartDefinition[], partLimit = 4, selectedBlock: any = { partLimit, gasCost: 0, stoneCost: 0 }) {
     const block: any = {
@@ -21,6 +24,7 @@ function printParts(parts: PartDefinition[], partLimit = 4, selectedBlock: any =
             part.assetKey = type.assetKey
             part.partType = type
             part.localPos = xy()
+            part.parentBlock = this
             this.modularParts.push(part)
         },
         update: vi.fn()
@@ -46,6 +50,44 @@ function printParts(parts: PartDefinition[], partLimit = 4, selectedBlock: any =
 }
 
 describe("factory part layout", () => {
+    it("centers the tutorial CPU and places the drill above its block", () => {
+        const block: any = { modularParts: [], update: vi.fn() }
+        const robot: any = {
+            blocks: [block],
+            addPart(partType: PartDefinition) {
+                const part = Object.create(ModularPart.prototype)
+                part.partType = partType
+                part.assetKey = partType.assetKey
+                part.localPos = xy()
+                part.parentBlock = block
+                block.modularParts.push(part)
+                return this
+            },
+            addBlockType: vi.fn(function (this: any) { return this }),
+            reload: vi.fn(function (this: any) { return this })
+        }
+        const scene = {}
+        vi.mocked(ModularRobot.create).mockReturnValue(robot)
+        const robots: any = Object.create(ModularRobots.prototype)
+        robots.scene = scene
+        robots.push = vi.fn()
+
+        robots.createTutorialRobot(100, 200)
+
+        const [cpu, drill] = block.modularParts
+        expect(cpu.localPos).toEqual(xy())
+        expect(drill.localPos).toEqual(xy())
+        expect(drill.partType.offset).toEqual(xy(0, -BLOCK_RES))
+        expect(robot.addBlockType).toHaveBeenCalledWith(BlockDefinition.wheel, 0, -1)
+        expect(robot.functions).toEqual([
+            { name: "goRight", body: "move(6, 0)", expanded: true },
+            { name: "goLeft", body: "move(-6, 0)", expanded: true }
+        ])
+        expect(ModularRobot.create).toHaveBeenCalledWith(
+            scene, 100, 200, BlockDefinition.aluminum, undefined, RobotTeams.player
+        )
+    })
+
     it("keeps the QR part's saved identity separate from its placeholder texture", () => {
         expect(PartDefinition.partQR.assetKey).toBe(PART_QR_NAME)
         expect(PartDefinition.partQR.textureKey).toBe(PART_NULL_NAME)
@@ -74,15 +116,61 @@ describe("factory part layout", () => {
         expect(drill.getPositionAtRotation(0)).toEqual(xy(0, -BLOCK_RES))
     })
 
-    it("positions non-drill parts as if the drill were absent", () => {
+    it("centers the CPU and keeps other parts off-center when a drill is present", () => {
         const { block } = printParts([PartDefinition.partDrill, PartDefinition.partCpu, PartDefinition.partBattery])
+        const drill = block.modularParts.find((part: ModularPart) => part.partType === PartDefinition.partDrill)
+        const cpu = block.modularParts.find((part: ModularPart) => part.partType === PartDefinition.partCpu)
+        const battery = block.modularParts.find((part: ModularPart) => part.partType === PartDefinition.partBattery)
+        expect(drill.localPos).toEqual(xy())
+        expect(cpu.localPos).toEqual(xy())
+        expect(battery.localPos).not.toEqual(xy())
+
         expect(block.modularParts.map((part: ModularPart) => part.localPos)).toEqual([
-            xy(), xy(-BLOCK_RES / 4, 0), xy(BLOCK_RES / 4, 0)
+            xy(), xy(), xy(BLOCK_RES / 4, 0)
         ])
         const withoutDrill = printParts([PartDefinition.partCpu, PartDefinition.partBattery])
         expect(withoutDrill.block.modularParts.map((part: ModularPart) => part.localPos)).toEqual([
-            xy(-BLOCK_RES / 4, 0), xy(BLOCK_RES / 4, 0)
+            xy(), xy(BLOCK_RES / 4, 0)
         ])
+    })
+
+    it("keeps the CPU centered when robot builders assign side slots", () => {
+        const block: any = { modularParts: [] }
+        const cpu = Object.create(ModularPart.prototype)
+        cpu.assetKey = PartDefinition.partCpu.assetKey
+        cpu.parentBlock = block
+        const gun = Object.create(ModularPart.prototype)
+        gun.assetKey = PartDefinition.partGun.assetKey
+        gun.parentBlock = block
+        block.modularParts.push(cpu, gun)
+
+        cpu.assignPosition(2, 0)
+        gun.assignPosition(2, 1)
+
+        expect(cpu.localPos).toEqual(xy())
+        expect(gun.localPos).toEqual(xy(0.25, 0))
+    })
+
+    it("leaves the center slot for the CPU when a builder assigns three slots", () => {
+        const block: any = { modularParts: [] }
+        const battery = Object.create(ModularPart.prototype)
+        battery.assetKey = PartDefinition.partBattery.assetKey
+        battery.parentBlock = block
+        const cpu = Object.create(ModularPart.prototype)
+        cpu.assetKey = PartDefinition.partCpu.assetKey
+        cpu.parentBlock = block
+        const gun = Object.create(ModularPart.prototype)
+        gun.assetKey = PartDefinition.partGun.assetKey
+        gun.parentBlock = block
+        block.modularParts.push(battery, cpu, gun)
+
+        battery.assignPosition(3, 0)
+        cpu.assignPosition(3, 1)
+        gun.assignPosition(3, 2)
+
+        expect(cpu.localPos).toEqual(xy())
+        expect(battery.localPos).not.toEqual(xy())
+        expect(gun.localPos).not.toEqual(xy())
     })
 
     it("handles a drill alone without changing the factory part limit", () => {

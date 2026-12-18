@@ -21,6 +21,9 @@ export default class RobotChatPanel {
     private readonly title: HTMLSpanElement
     private readonly toggle: HTMLButtonElement
     private readonly messages: HTMLDivElement
+    private readonly filterRow: HTMLDivElement
+    private readonly filterInput: HTMLInputElement
+    private filter = "hint"
     private scrollOffset = 0
     private previousMaxOffset = 0
     private previousText = ""
@@ -28,6 +31,7 @@ export default class RobotChatPanel {
     private collapsed = true
     private scaleX = 1
     private scaleY = 1
+    private unsubscribeFromChat: (() => void) | null = null
 
     constructor(private scene: MainScene, private chat: PublicChat) {
         this.element = document.createElement("section")
@@ -104,7 +108,51 @@ export default class RobotChatPanel {
             fontSize: `${GameConstants.chat.messageFontSize}px`,
             lineHeight: `${GameConstants.chat.messageFontSize + GameConstants.chat.messageLineSpacing}px`
         })
-        this.element.append(this.header, this.messages)
+        this.filterInput = document.createElement("input")
+        this.filterInput.type = "text"
+        this.filterInput.value = this.filter
+        this.filterInput.setAttribute("aria-label", "Chat filter")
+        Object.assign(this.filterInput.style, {
+            flex: "1",
+            minWidth: "0",
+            height: "20px",
+            boxSizing: "border-box",
+            padding: "1px 3px",
+            border: `1px solid ${MyColors.toCssHex(GameConstants.chat.outlineColor)}`,
+            background: MyColors.toCssHex(GameConstants.chat.headerColor),
+            color: GameConstants.chat.textColor,
+            fontFamily: "sans-serif",
+            fontSize: "12px",
+            outline: "none"
+        })
+        this.filterRow = document.createElement("div")
+        Object.assign(this.filterRow.style, {
+            position: "absolute",
+            left: "2px",
+            right: "2px",
+            display: "none",
+            boxSizing: "border-box",
+            height: "22px",
+            padding: "1px 3px",
+            gap: "4px",
+            alignItems: "center",
+            background: MyColors.toCssHex(GameConstants.chat.headerColor),
+            color: GameConstants.chat.titleColor,
+            fontSize: "12px"
+        })
+        const filterLabel = document.createElement("span")
+        filterLabel.textContent = "filter:"
+        this.filterRow.append(filterLabel, this.filterInput)
+        this.filterInput.addEventListener("input", () => {
+            this.filter = this.filterInput.value
+            this.previousText = ""
+            this.update()
+        })
+        const blurFilterOnOutsideClick = (event: PointerEvent) => {
+            if (event.target !== this.filterInput) this.filterInput.blur()
+        }
+        document.addEventListener("pointerdown", blurFilterOnOutsideClick, true)
+        this.element.append(this.header, this.filterRow, this.messages)
         this.element.addEventListener("wheel", event => {
             event.preventDefault()
             event.stopPropagation()
@@ -119,8 +167,18 @@ export default class RobotChatPanel {
         }
         document.body.appendChild(this.element)
         window.addEventListener("resize", this.position)
+        this.unsubscribeFromChat = this.chat.subscribe(message => {
+            if (!message.trimStart().toLowerCase().startsWith("[hint]")) return
+            this.filter = "hint"
+            this.filterInput.value = this.filter
+            this.previousText = ""
+            this.setCollapsed(false)
+            this.update()
+        })
         this.scene.events.once("shutdown", () => {
             window.removeEventListener("resize", this.position)
+            document.removeEventListener("pointerdown", blurFilterOnOutsideClick, true)
+            this.unsubscribeFromChat?.()
             this.element.remove()
         })
         this.position()
@@ -129,7 +187,10 @@ export default class RobotChatPanel {
     }
 
     update() {
-        const nextRows = wrapChatText(this.chat.getText(), CHAT_PANEL_CHARACTERS_PER_LINE)
+        const nextRows = wrapChatText(
+            this.chat.getFilteredText(this.filter),
+            CHAT_PANEL_CHARACTERS_PER_LINE
+        )
         const nextText = nextRows.join("\n")
         if (nextText === this.previousText) return
 
@@ -206,6 +267,9 @@ export default class RobotChatPanel {
             ? `${GameConstants.chat.toggleBottomPadding}px`
             : "0"
         this.messages.style.top = `${headerHeight + CHAT_PANEL_PADDING}px`
+        this.filterRow.style.top = `${headerHeight + 2}px`
+        this.filterRow.style.display = collapsed ? "none" : "flex"
+        this.messages.style.top = `${headerHeight + (collapsed ? CHAT_PANEL_PADDING : 28)}px`
         this.messages.style.display = collapsed ? "none" : "block"
         this.position()
     }

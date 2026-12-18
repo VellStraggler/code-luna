@@ -4,8 +4,12 @@ import GameConstants, { GUI_DEPTH, SANDBOX_GAME_SPEEDS, WINDOW } from "./constan
 import MyColors from "./MyColors"
 
 const PANEL_WIDTH = 244
-const PANEL_HEIGHT = 82
-const PANEL_PADDING = 10
+const PANEL_HEIGHT = 68
+const PANEL_MARGIN = 10
+const PANEL_HORIZONTAL_PADDING = 16
+const PANEL_VERTICAL_PADDING = 6
+const TRACK_OFFSET_Y = 34
+const LABEL_OFFSET_Y = 48
 
 export default class GameSpeedSlider {
     private readonly options = [...SANDBOX_GAME_SPEEDS]
@@ -17,27 +21,37 @@ export default class GameSpeedSlider {
     private dragging = false
 
     constructor(private readonly scene: MainScene, onChange: (speed: typeof SANDBOX_GAME_SPEEDS[number]) => void) {
-        const x = WINDOW.x - PANEL_WIDTH - PANEL_PADDING
-        const y = WINDOW.y - PANEL_HEIGHT - PANEL_PADDING
+        const x = WINDOW.x - PANEL_WIDTH - PANEL_MARGIN
+        const y = WINDOW.y - PANEL_HEIGHT - PANEL_MARGIN
         const centerX = x + PANEL_WIDTH / 2
-        const trackY = y + 44
-        this.trackLeft = x + PANEL_PADDING
-        this.trackWidth = PANEL_WIDTH - PANEL_PADDING * 2
+        const trackY = y + TRACK_OFFSET_Y
+        this.trackLeft = x + PANEL_HORIZONTAL_PADDING
+        this.trackWidth = PANEL_WIDTH - PANEL_HORIZONTAL_PADDING * 2
 
         const panel = scene.add.rectangle(centerX, y + PANEL_HEIGHT / 2, PANEL_WIDTH, PANEL_HEIGHT, MyColors.green, 0.7)
             .setStrokeStyle(1, MyColors.white)
             .setScrollFactor(0)
             .setDepth(GUI_DEPTH)
-        const title = scene.add.text(x + PANEL_PADDING, y + PANEL_PADDING, "Game speed", {
-            fontFamily: "monospace",
-            fontSize: `${GameConstants.ui.compactFontSize}px`,
-            color: MyColors.toCssHex(MyColors.white)
-        }).setScrollFactor(0).setDepth(GUI_DEPTH)
-        const value = scene.add.text(x + PANEL_WIDTH - PANEL_PADDING, y + PANEL_PADDING, "", {
-            fontFamily: "monospace",
-            fontSize: `${GameConstants.ui.compactFontSize}px`,
-            color: MyColors.toCssHex(MyColors.white)
-        }).setOrigin(1, 0).setScrollFactor(0).setDepth(GUI_DEPTH)
+        const title = scene.add.text(
+            x + PANEL_HORIZONTAL_PADDING,
+            y + PANEL_VERTICAL_PADDING,
+            "Game speed",
+            {
+                fontFamily: "monospace",
+                fontSize: `${GameConstants.ui.compactFontSize}px`,
+                color: MyColors.toCssHex(MyColors.white)
+            }
+        ).setScrollFactor(0).setDepth(GUI_DEPTH)
+        const value = scene.add.text(
+            x + PANEL_WIDTH - PANEL_HORIZONTAL_PADDING,
+            y + PANEL_VERTICAL_PADDING,
+            "",
+            {
+                fontFamily: "monospace",
+                fontSize: `${GameConstants.ui.compactFontSize}px`,
+                color: MyColors.toCssHex(MyColors.white)
+            }
+        ).setOrigin(1, 0).setScrollFactor(0).setDepth(GUI_DEPTH)
 
         const rail = scene.add.rectangle(centerX, trackY, this.trackWidth - 8, 2, MyColors.white)
             .setScrollFactor(0)
@@ -57,7 +71,7 @@ export default class GameSpeedSlider {
             .setDepth(GUI_DEPTH + 3)
 
         this.labels = this.options.map((speed, index) =>
-            scene.add.text(this.getOptionX(index), y + 59, String(speed), {
+            scene.add.text(this.getOptionX(index), y + LABEL_OFFSET_Y, String(speed), {
                 fontFamily: "monospace",
                 fontSize: "10px",
                 color: MyColors.toCssHex(MyColors.white),

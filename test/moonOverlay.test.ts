@@ -2,12 +2,11 @@ import { describe, expect, it } from "vitest"
 import { moonOverlayAlpha } from "../main/MoonOverlay"
 
 describe("moon overlay", () => {
-    it("phases out over the extended zoom range while staying opaque at minimum zoom", () => {
-        expect(moonOverlayAlpha(0.166, 0.12, 0.165)).toBe(0)
-        expect(moonOverlayAlpha(0.165, 0.12, 0.165)).toBe(0)
-        expect(moonOverlayAlpha(0.1425, 0.12, 0.165)).toBeCloseTo(0.5)
-        expect(moonOverlayAlpha(0.12, 0.12, 0.165)).toBe(1)
-        expect(moonOverlayAlpha(0.1, 0.12, 0.165)).toBe(1)
-        expect(moonOverlayAlpha(0.05, 0.12, 0.165)).toBe(1)
+    it("begins fading after two zoom-out steps and covers the map at minimum zoom", () => {
+        expect(moonOverlayAlpha(1.5, 0.6, 1)).toBe(0)
+        expect(moonOverlayAlpha(1, 0.6, 1)).toBe(0)
+        expect(moonOverlayAlpha(0.8, 0.6, 1)).toBeCloseTo(0.5)
+        expect(moonOverlayAlpha(0.6, 0.6, 1)).toBe(1)
+        expect(moonOverlayAlpha(0.5, 0.6, 1)).toBe(1)
     })
 })

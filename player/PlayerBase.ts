@@ -1,8 +1,9 @@
 import MainScene from "../CodeLuna"
-import { BASE_ZONE_RADIUS, BLOCK_DEPTH, SHADOW_DEPTH } from "../main/constants"
+import { BASE_ZONE_RADIUS, SHADOW_DEPTH } from "../main/constants"
 import { ImageAssets } from "../main/AssetManifest"
 import HPImage from "../main/HPImage"
 import MyColors from "../main/MyColors"
+import { setDrawDepthFromY } from "../main/WorldDepth"
 import * as Phaser from 'phaser'
 
 const BASE_ZONE_VISUAL_OFFSET_Y = 10
@@ -12,8 +13,9 @@ export default class PlayerBase extends HPImage {
     private readonly zoneVisual: Phaser.GameObjects.Ellipse
 
     constructor(scene: MainScene, x: number, y: number) {
-        super(scene, x, y, ImageAssets.other.structureBase.key)
-        this.setImmovable(true).setDepth(BLOCK_DEPTH)
+        super(scene, x, y, ImageAssets.misc.structureBase.key)
+        this.setImmovable(true)
+        setDrawDepthFromY(this)
         this.zoneVisual = scene.add.ellipse(x, y + BASE_ZONE_VISUAL_OFFSET_Y, BASE_ZONE_RADIUS * 3, BASE_ZONE_RADIUS * 2.2, MyColors.blue, 0.15)
             .setDepth(SHADOW_DEPTH - 1)
         scene.addWorldObject(this.zoneVisual)
@@ -26,6 +28,7 @@ export default class PlayerBase extends HPImage {
 
     override setPosition(x: number, y: number) {
         super.setPosition(x, y)
+        setDrawDepthFromY(this, y)
         this.zoneVisual?.setPosition(x, y + BASE_ZONE_VISUAL_OFFSET_Y)
         this.zone?.setPosition(x, y)
         const body = this.zone?.body as Phaser.Physics.Arcade.StaticBody | undefined

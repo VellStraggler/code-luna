@@ -4,7 +4,8 @@ vi.mock("phaser", () => ({}))
 vi.mock("../main/HPImage", () => ({ default: class {} }))
 
 import ModularRobot from "../bots/ModularRobot"
-import { RobotTeams } from "../main/RobotTeam"
+import ModularBlock from "../bots/parts-and-blocks/ModularBlock"
+import { getEnemyShotTargets, RobotTeams } from "../main/RobotTeam"
 import { xy } from "../main/XY"
 
 describe("robot teams", () => {
@@ -43,6 +44,31 @@ describe("robot teams", () => {
         expect(robot.storedStone).toBe(0)
         expect(robot.getFreeStorage()).toBe(0)
         expect(robot.canShoot()).toBe(true)
+        expect(block.storedGas).toBe(0)
+        expect(block.storedStone).toBe(0)
+    })
+
+    it("targets the player and hostile robots without targeting enemy allies", () => {
+        const shooter = { team: RobotTeams.enemy }
+        const ally = { team: RobotTeams.enemy }
+        const hostile = { team: RobotTeams.player }
+        const player = { name: "player" }
+
+        expect(getEnemyShotTargets(shooter, [shooter, ally, hostile], player)).toEqual([
+            player,
+            hostile
+        ])
+    })
+
+    it("does not allow enemy blocks to store resources", () => {
+        const block = {
+            robot: { team: RobotTeams.enemy },
+            storedGas: 5,
+            storedStone: 3
+        }
+
+        expect(ModularBlock.prototype.storeGas.call(block as never, 2)).toBe(2)
+        expect(ModularBlock.prototype.storeStone.call(block as never, 4)).toBe(4)
         expect(block.storedGas).toBe(0)
         expect(block.storedStone).toBe(0)
     })

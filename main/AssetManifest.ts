@@ -35,26 +35,31 @@ export const ImageAssets = {
         up: { key: "player/up", frames: 2 }
     },
     tools: {
+        closedBook: { key: "tools/closed-book" },
         laser: { key: "tools/laser-tool" },
+        openBook: { key: "tools/open-book" },
         welder: { key: "tools/weld-tool" }
     },
-    other: {
-        boxShadow: { key: "other/box-shadow" },
-        closedBook: { key: "other/closed-book" },
-        earth: { key: "other/earth" },
-        hole: { key: "other/hole" },
-        moon: { key: "other/moon" },
-        null: { key: "other/null" },
-        openBook: { key: "other/open-book" },
-        rocket: { key: "other/rocket" },
-        rocksTileOverlay: { key: "other/rocks-tile-overlay" },
-        structureBase: { key: "other/structure-base" },
-        structureBaseOpen: { key: "other/structure-base-open" },
-        structureBaseOpenFrame1: { key: "other/structure-base-open-f1" },
-        structureBaseOld: { key: "other/structure-base-old" },
-        tileGround: { key: "other/tile-ground" },
-        weld: { key: "other/weld" },
-        wheelChassis: { key: "other/wheel-chassis" }
+    effects: {
+        boxShadow: { key: "effects/box-shadow" },
+        smoke: { key: "effects/smoke" },
+        weld: { key: "effects/weld" }
+    },
+    misc: {
+        earth: { key: "misc/earth" },
+        hole: { key: "misc/hole" },
+        meteorite: { key: "misc/meteorite" },
+        moon: { key: "misc/moon" },
+        null: { key: "misc/null" },
+        rocket: { key: "misc/rocket" },
+        rocksTileOverlay: { key: "misc/rocks-tile-overlay" },
+        structureBase: { key: "misc/structure-base" },
+        structureBaseOpen: { key: "misc/structure-base-open" },
+        structureBaseOpenFrame1: { key: "misc/structure-base-open-f1" },
+        structureBaseOld: { key: "misc/structure-base-old" },
+        tileGround: { key: "misc/tile-ground" },
+        target: { key: "misc/target" },
+        wheelChassis: { key: "misc/wheel-chassis" }
     }
 } as const satisfies Record<string, Record<string, ImageAsset>>
 

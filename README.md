@@ -57,12 +57,33 @@ runaway programs.
 - some images have outlines where there should be transparency
 - Dark side of moon is just a circle, should be pretty arc.
 - user can add more than capacity on a robot.
+- the fading whiteness effect should be seen on all images of a given object when they are placed.
 
 ## TODOS:
 - Earth to be on background camera that never moves
 - Welding tool becomes mouse icon when equipped, leaving empty box
 - Same with factory block
-- Laser gun produces target icon for shooting.
+- equipped laser gun produces target mouse icon for shooting at.
+- Create cloud-like smoke icon for use as rocket exhaust and crash-landing smoke.
+- Rockets leave a line of exhaust clouds which start at full scale, then dissipate by expanding to 150% size and fading to 0 opacity by that point, a 3 second life span.
+- Create meteorite icon, meteorites spawn out-of-map and fall at 30 degree angle, landing at a pre-determined location. When they land, emit many "exhaust clouds" in a circle around it who also expand and fade in the same way. The meteorite should immediately be despawned, with a cosmorite crystal area immediately being spawned in on impact. Ensure all robots are able to mine it from the moment it is created, and ensure that meteorites have the highest draw depth they can.
+- Moon should fade in much sooner so that the user cannot easily see the whole map when fully zoomed out.
+- dropped items should be given a life span of 3 minutes. If they are not picked up by that point they are to be deleted from Phaser and the game.
+- in normal gameplay (not sandbox), 9 bots should be spawned on the edges of the map. 3 static bots, 3 wanderers, 2 fighters, and 1 medium fighter.
+- Add a filter to the chat that the user can type in. Should appear below the top bar when expanded, looking like `| filter: [__________] |`. This filters the chat to all messages that include that text, ignoring case. Default to filter to "hints"
+- stars and earth should be put on their own layer that does not move with the camera. Their positions should match where they are when the map is fully zoomed out. You could rename the uiLayer to the staticLayer with sublists uiLayer and spaceLayer.
+- camera should have more flowy movement and follow where the player is going. If the player moves right, the camera moves with acceleration and goes a little past so the player is more left-aligned than centered. Store this general camera offset as in constants as 100 to start, will tweak later. If the player moves diagonally, the offset should also be diagonal.
+- player should be able to create a base out of 8 blocks in this fashion: frame, skip, aluminum-with-radio-transmitter dish for row 1, aluminum, storage, aluminum for row 2, and aluminum, steel-with-cpu, aluminum for the bottom row. Make the check for whether a robot can become a base to simply be when it has only these specific 8 blocks.
+- shrink the clickable area of an open monitor button to only be the size of the white rectangle.
+- push speed currently matches the users walking speed. It should instead match driving speed if that robot were to be turned on.
+- set up for gameplay music that plays on loop, but does not play in main menu, loading, or during the intro. Set up for main menu music too.
+- Hints to be written in robot chat in this format: "[Hint]: You've been cut by sharp rocks. Use a robot to push you across rocky terrain instead." Hints are enabled by default. Add that as a hint that is triggered when the user first gets damaged by a rock. Store this in local cache as new section, HintsTriggered, so the user doesn't get the same hint twice. Add to this cache even if hints are not enabled.
+- More hints: "[Hint]: An immobile enemy robot is nearby! Be cautious" for when a robot without wheels is nearby
+    "[Hint]: A mobile enemy robot is nearby! Be wary" for when a robot with wheels is nearby
+    "[Hint]: Place a factory block (item 3) to start building robots!" for when the factory block tool is first equipped.
+    "[Hint]: You're very close to death! Get back to your base to get fixed up" for when the user has less than 50% health left
+- Settings page clickable from main menu and pause menu, a new bottom button like the others. Settings page is one column of checkbox text and sliders. [ ] silly audio, [X] game hints, music volume from 0 to 100, and gameplay volume from 0 to 100. No fixed increments. Silly audio switches to use all the audio files found in assets/silly-audio (not made yet).
+- Speed slider in sandbox has too much padding, reduce.
 
 ## NEED TO TEST:
 - Add ability to scan with 360 camera, which returns a list of objects seen within a 15-block radius. Not robots specifically, but blocks and their parts, dropped items, rocky zones, bases, and crystals. In user code this will be a simple object class that contains a string name of the object and its location on the map. You already have a new part-camera image, but a scan should cost half as much as a laser shot.
@@ -76,7 +97,6 @@ runaway programs.
 - Explosions when blocks/parts are destroyed
 
 ## Shooting Mechanics
-### Implemented:
 - Shooting a robot breaks off a block
 - Shooting a player damages the player
 - Laser-mounted blocks can still fire after breaking off
@@ -87,15 +107,9 @@ runaway programs.
 - Health is restored for newly-broken-off parts
 - Lasers fire from the gun itself, not just the origin of the robot
 - Blocks can be reduced to minerals
-### Not Implemented:
 
 ## World Mechanics
-### Implemented:
 - Five meteorite landing sites are found across the world
-- Meteorites go into mining mode when touching a player or bot
-### Not Implemented:
-- Multiple meteorite landing sites determined by player count
-- Top-down player view that lazily follows the mouse
 
 ## Robot Mechanics
 ### Warning to the Devs:

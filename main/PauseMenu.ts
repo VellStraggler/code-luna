@@ -23,6 +23,12 @@ export default class PauseMenu extends Phaser.Scene {
             this.scene.start("MainMenu")
         })
         addMenuButton(this, "Return to game", WINDOW_HALF.y + 60, () => this.returnToGame())
+        addMenuButton(this, "Settings", WINDOW_HALF.y + 120, () => {
+            this.scene.start("SettingsMenu", {
+                returnScene: "PauseMenu",
+                sandbox: data.sandbox
+            })
+        })
         const onEscape = (event: KeyboardEvent) => {
             if (event.key !== "Escape" || event.repeat || event.isComposing) return
             event.preventDefault()

@@ -72,10 +72,22 @@ export class UIIconButton {
     private icon: Phaser.GameObjects.Image
     private numberBackground: Phaser.GameObjects.Arc
     private number: Phaser.GameObjects.Text
+    private label: Phaser.GameObjects.Text | null = null
+    private iconFollowsPointer = false
     private readonly onClick: () => any
     private readonly deselectAll: (playSound: boolean) => any
 
-    constructor(scene: MainScene, x: number, y: number, iconName: string = GameConstants.toolbar.defaultIcon, onClick: () => any, deselectAll: (playSound: boolean) => any, number: number, private readonly onDeselect?: () => void) {
+    constructor(
+        scene: MainScene,
+        x: number,
+        y: number,
+        iconName: string = GameConstants.toolbar.defaultIcon,
+        onClick: () => any,
+        deselectAll: (playSound: boolean) => any,
+        number: number,
+        private readonly onDeselect?: () => void,
+        selectedLabel?: string
+    ) {
         this.onClick = onClick
         this.deselectAll = deselectAll
         this.bg = scene.add.rectangle(x, y, TOOLBOX_WIDTH, TOOLBOX_WIDTH, MyColors.green, 0.6)
@@ -108,12 +120,24 @@ export class UIIconButton {
         )
             .setScrollFactor(0)
             .setDepth(GUI_DEPTH + GameConstants.toolbar.numberBackgroundDepthOffset)
+        if (selectedLabel) {
+            this.label = scene.add.text(x - TOOLBOX_WIDTH / 2 - 8, y, selectedLabel, {
+                color: MyColors.toCssHex(MyColors.white),
+                fontSize: `${GameConstants.ui.buttonFontSize}px`
+            })
+                .setOrigin(1, 0.5)
+                .setScrollFactor(0)
+                .setDepth(GUI_DEPTH)
+                .setVisible(false)
+        }
     }
 
     deselect() {
         const wasSelected = this.selected
         this.selected = false
         this.bg.setStrokeStyle(1, MyColors.white)
+        this.restoreIcon()
+        this.label?.setVisible(false)
         if (wasSelected) this.onDeselect?.()
     }
 
@@ -133,15 +157,30 @@ export class UIIconButton {
     select() {
         this.selected = true
         this.bg.setStrokeStyle(TOOLBOX_OUTLINE, MyColors.white)
+        this.label?.setVisible(true)
     }
 
     public setPosition(x: number, y: number) {
         const dx = x - this.bg.x
         const dy = y - this.bg.y
         this.bg.setPosition(x, y)
-        this.icon.setPosition(this.icon.x + dx, this.icon.y + dy)
+        if (!this.iconFollowsPointer) this.icon.setPosition(x, y)
         this.numberBackground.setPosition(this.numberBackground.x + dx, this.numberBackground.y + dy)
         this.number.setPosition(this.number.x + dx, this.number.y + dy)
+        this.label?.setPosition(x - TOOLBOX_WIDTH / 2 - 8, y)
+        return this
+    }
+
+    public followPointer(x: number, y: number) {
+        this.iconFollowsPointer = true
+        this.icon.setPosition(x, y).setDepth(GUI_DEPTH + 50)
+        return this
+    }
+
+    public restoreIcon() {
+        if (!this.iconFollowsPointer) return this
+        this.iconFollowsPointer = false
+        this.icon.setPosition(this.bg.x, this.bg.y).setDepth(GUI_DEPTH)
         return this
     }
 
@@ -159,7 +198,7 @@ export class UIIconButton {
         this.getObjects().forEach(object => object.setVisible(visible))
     }
     public getObjects(): UIObject[] {
-        return [this.bg, this.icon, this.numberBackground, this.number]
+        return [this.bg, this.icon, this.numberBackground, this.number, ...(this.label ? [this.label] : [])]
     }
 }
 

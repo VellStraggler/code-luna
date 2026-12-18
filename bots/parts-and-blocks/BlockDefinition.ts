@@ -24,7 +24,7 @@ export class BlockDefinition implements IGameItemDefinition{
     static tread    = new BlockDefinition(BLOCK_TREAD_NAME,0.75,2.5,1,0,2,3,0,2)
     static factory  = new BlockDefinition(FACTORY_BLOCK    ,2   ,3  ,3,0,3,1,0)
     static sleek    = new BlockDefinition(ImageAssets.blocks.sleek.key,2,2,1,2,3,3,1)
-    static unknown  =         new BlockDefinition(ImageAssets.other.null.key)
+    static unknown  =         new BlockDefinition(ImageAssets.misc.null.key)
     
     private static readonly definitionsByAssetKey: { [key:string]: BlockDefinition } = {};
     static {

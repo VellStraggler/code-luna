@@ -7,7 +7,7 @@ import Player from "./player/Player"
 import PlayerBase from "./player/PlayerBase"
 import GUI from "./gui/gui"
 import HPImage from './main/HPImage'
-import GameConstants, { WINDOW, LASER_TEST_MS, FRAME_TIME_MS, GAME_SPEED, MINING_RATE_MS, GAS_MINE_RATE, STONE_MINE_RATE, BLOCK_DEPTH, TELEPORT_RANGE, SANDBOX_GAME_SPEEDS, CAMERA_SCAN_RADIUS } from './main/constants'
+import GameConstants, { WINDOW, LASER_TEST_MS, FRAME_TIME_MS, GAME_SPEED, MINING_RATE_MS, GAS_MINE_RATE, STONE_MINE_RATE, BLOCK_DEPTH, BLOCK_RES, TELEPORT_RANGE, SANDBOX_GAME_SPEEDS, CAMERA_SCAN_RADIUS } from './main/constants'
 import IGameFighter from './bots/contracts/IGameFighter'
 import { XY, xy } from './main/XY'
 import LaserShot from './bots/LaserShot'
@@ -29,16 +29,26 @@ import type ModularBlock from './bots/parts-and-blocks/ModularBlock'
 import { createGroundRocks, damagePlayerOnGroundRocks } from './main/GroundRocks'
 import { randomizeGroundTiles } from './main/GroundTiles'
 import MainMenu from './main/MainMenu'
+import SettingsMenu from './main/SettingsMenu'
 import PauseMenu from './main/PauseMenu'
 import QuotaMenu from './main/QuotaMenu'
 import MineralDeposit from './main/MineralDeposit'
-import { randomMineralPosition, startingPositions } from './main/WorldLayout'
+import Meteorite from './main/Meteorite'
+import {
+    meteoriteMinimumCenterDistance,
+    randomMineralPosition,
+    startingPositions
+} from './main/WorldLayout'
 import { clampPointToCircle, type CircularWorldBounds } from './main/WorldBoundary'
 import { shouldAttemptSpatialSound, spatialSoundVolume } from './main/SpatialAudio'
 import { moonOverlayAlpha } from './main/MoonOverlay'
 import { ImageAssets, SoundAssets, type SoundAssetKey } from './main/AssetManifest'
 import type { ResourceDropTexture } from './main/ResourceDrop'
 import ScannedObject, { objectsWithinRadius } from './main/ScannedObject'
+import { createEnemyRobot, type EnemyRobotKind } from './bots/enemy-code/robot-creations'
+import { getEnemyShotTargets, RobotTeams } from './main/RobotTeam'
+import { nearbyEnemyHintKinds, triggerHint, type NearbyEnemyHintKind } from './main/Hints'
+import { createSmokeBurst } from './main/SmokeEffect'
 
 document.body.style.backgroundColor = MyColors.toCssHex(MyColors.black)
 
@@ -53,6 +63,8 @@ export default class MainScene extends Phaser.Scene {
     lasers: LaserShot[] = []
     playerBase!: PlayerBase
     mineSites: HPImage[] = []
+    private meteorites: Meteorite[] = []
+    private shownEnemyHintKinds = new Set<NearbyEnemyHintKind>()
     mainStats!: MainStats
     readonly chat = new PublicChat()
     readonly resourceDrops: ResourceDrop[] = []
@@ -112,6 +124,8 @@ export default class MainScene extends Phaser.Scene {
         this.paused = false
         this.typing = false
         this.lasers = []
+        this.meteorites = []
+        this.shownEnemyHintKinds.clear()
         this.mineSites = []
         this.resourceDrops.length = 0
         this.playerCollisionBodies.clear()
@@ -142,6 +156,7 @@ export default class MainScene extends Phaser.Scene {
             _deltaX: number, 
             deltaY: number
             ) => {
+            if (this.isIntro) return
             if (this.GUI.isPointerOverChat(pointer.x, pointer.y)) return
 
             let newZoom = camera.zoom - deltaY * zoomSpeed
@@ -182,7 +197,7 @@ export default class MainScene extends Phaser.Scene {
 
         const start = startingPositions(
             this.ground.getBounds(), DEBUG_MODE,
-            this.textures.get(ImageAssets.other.structureBase.key).get().height, this.isSandbox
+            this.textures.get(ImageAssets.misc.structureBase.key).get().height, this.isSandbox
         )
         this.createPlayer(start.player.x, start.player.y)
         this.createEarthOnMap()
@@ -203,8 +218,11 @@ export default class MainScene extends Phaser.Scene {
             this.controls.onNonButtonClick(pointer)
         })
         
+        const startingSitePosition = !this.isSandbox
+            ? xy(start.base.x + GameConstants.game.startingMineOffsetX, start.base.y)
+            : undefined
         for (let i = 0; i < start.mineralCount; i++) {
-            this.createOre(DEBUG_MODE)
+            this.createOre(DEBUG_MODE, i === 0 ? startingSitePosition : undefined)
         }
         this.robotCache = new RobotCache(
             this,
@@ -212,7 +230,21 @@ export default class MainScene extends Phaser.Scene {
             this.isSandbox ? GameConstants.persistence.sandboxStorageKey : GameConstants.persistence.storageKey
         )
         const loadedSave = this.robotCache.load()
-        if (!loadedSave && start.starterRobot) this.robots.debug_createRobot()
+        if (!loadedSave && startingSitePosition) {
+            for (const site of this.mineSites) {
+                this.startMeteoriteLanding(site, xy(site.x, site.y))
+            }
+        }
+        if (!loadedSave) this.robots.createTutorialRobot(
+            start.base.x + GameConstants.game.tutorialRobotOffsetX,
+            start.base.y
+        )
+        if (!this.isSandbox) {
+            const existingEnemyCount = this.robots.robots.filter(
+                robot => robot.team === RobotTeams.enemy
+            ).length
+            this.createNormalEnemyRoster(existingEnemyCount)
+        }
         const saveRobots = () => this.robotCache.save()
         const saveWhenHidden = () => {
             if (document.visibilityState === "hidden") saveRobots()
@@ -262,7 +294,8 @@ export default class MainScene extends Phaser.Scene {
             )
         })
         this.time.delayedCall(
-            GameConstants.game.introMoonViewDurationMs + GameConstants.game.introZoomDurationMs,
+            GameConstants.game.introMoonViewDurationMs +
+                GameConstants.game.introZoomDurationMs,
             () => {
                 this.time.delayedCall(GameConstants.game.introBasePauseDurationMs, () => {
                     this.introWalking = true
@@ -278,8 +311,7 @@ export default class MainScene extends Phaser.Scene {
                         )
                     })
                 })
-            }
-        )
+            })
     }
 
     private finishNewGameIntro() {
@@ -315,8 +347,8 @@ export default class MainScene extends Phaser.Scene {
 
     addWorldObject(object: Phaser.GameObjects.GameObject) {
         if (object instanceof Phaser.GameObjects.Image &&
-            object.texture.key !== ImageAssets.other.moon.key &&
-            object.texture.key !== ImageAssets.other.earth.key &&
+            object.texture.key !== ImageAssets.misc.moon.key &&
+            object.texture.key !== ImageAssets.misc.earth.key &&
             object.texture.key !== "moon-overlay") {
             object.texture.setFilter(Phaser.Textures.FilterMode.NEAREST)
         }
@@ -356,7 +388,7 @@ export default class MainScene extends Phaser.Scene {
     createGround() {
         const worldSize = 5000 * (this.isSandbox ? GameConstants.game.sandboxWorldScale : 1)
         this.ground = this.add.tileSprite(
-            0, 600, worldSize, worldSize, ImageAssets.other.tileGround.key
+            0, 600, worldSize, worldSize, ImageAssets.misc.tileGround.key
         )
         this.ground.setDepth(-100)
         this.addWorldObject(this.ground)
@@ -378,7 +410,7 @@ export default class MainScene extends Phaser.Scene {
         moonContext.beginPath()
         moonContext.arc(128, 125, 96, 0, Math.PI * 2)
         moonContext.clip()
-        const moonSource = this.textures.get(ImageAssets.other.moon.key).getSourceImage()
+        const moonSource = this.textures.get(ImageAssets.misc.moon.key).getSourceImage()
         if (!(moonSource instanceof HTMLImageElement || moonSource instanceof HTMLCanvasElement)) {
             throw new Error("The moon texture is not a drawable image")
         }
@@ -428,7 +460,7 @@ export default class MainScene extends Phaser.Scene {
             this.worldCircle.x + distance / Math.sqrt(2) +
                 WINDOW.x * 0.1 / GameConstants.game.minCameraZoom,
             this.worldCircle.y - distance / Math.sqrt(2),
-            ImageAssets.other.earth.key
+            ImageAssets.misc.earth.key
         ).setDisplaySize(earthSize, earthSize)
         this.addWorldObject(earth)
     }
@@ -528,20 +560,49 @@ export default class MainScene extends Phaser.Scene {
         }
     }
 
-    createOre(debug = false) {
+    createOre(debug = false, initialPosition?: XY) {
+        const minimumCenterDistance = meteoriteMinimumCenterDistance(this.mineSites.length)
         const ore: MineralDeposit = new MineralDeposit(this, GameConstants.game.initialOreX, GameConstants.game.initialOreY, () =>
             debug
                 ? xy(Math.random() * TELEPORT_RANGE, Math.random() * TELEPORT_RANGE)
                 : randomMineralPosition(
-                    this.ground.getBounds(), ore.displayWidth, ore.displayHeight, this.worldCircle
+                    this.ground.getBounds(),
+                    ore.displayWidth,
+                    ore.displayHeight,
+                    this.worldCircle,
+                    minimumCenterDistance
                 )
         ).setImmovable(true)
-        if (!debug) ore.randomTeleport()
+        if (initialPosition) {
+            ore.setPosition(initialPosition.x, initialPosition.y)
+        }
+        else if (!debug) ore.randomTeleport()
         this.mineSites.push(ore)
         
         this.physics.add.collider(this.player, ore, () => {
             ore.isOverlapped = true;
         })
+    }
+
+    private startMeteoriteLanding(site: HPImage, landing: XY) {
+        const angle = GameConstants.game.meteoriteApproachAngleRadians
+        const distance = this.worldCircle.radius + GameConstants.game.meteoriteOutsideWorldMargin
+        const start = xy(
+            landing.x - Math.cos(angle) * distance,
+            landing.y - Math.sin(angle) * distance
+        )
+        site.setVisible(false)
+        if (site.body) site.body.enable = false
+
+        this.meteorites.push(new Meteorite(this, start, landing, () => {
+            createSmokeBurst(this, landing.x, landing.y + BLOCK_RES * 2)
+            site.setPosition(landing.x, landing.y)
+            site.setVisible(true)
+            if (site.body) {
+                site.body.enable = true
+                site.body.reset(landing.x, landing.y)
+            }
+        }))
     }
 
     getNearestMineSite(position: XY, range = Infinity): HPImage | null {
@@ -601,6 +662,26 @@ export default class MainScene extends Phaser.Scene {
         return objectsWithinRadius(center, CAMERA_SCAN_RADIUS, candidates)
     }
 
+    private createNormalEnemyRoster(existingEnemyCount = 0) {
+        const kinds: EnemyRobotKind[] = [
+            "easy-stationary", "easy-stationary", "easy-stationary",
+            "easy-wanderer", "easy-wanderer", "easy-wanderer",
+            "easy-fighter", "easy-fighter",
+            "medium-fighter"
+        ]
+        const radius = Math.max(BLOCK_RES * 64, this.worldCircle.radius - BLOCK_RES * 2)
+        kinds.slice(existingEnemyCount).forEach((kind, index) => {
+            const rosterIndex = existingEnemyCount + index
+            const angle = (rosterIndex / kinds.length) * Math.PI * 2
+            createEnemyRobot(
+                this,
+                kind,
+                this.worldCircle.x + Math.cos(angle) * radius,
+                this.worldCircle.y + Math.sin(angle) * radius
+            )
+        })
+    }
+
     createPlayer(x: number, y: number) {
         this.player = new Player(
             this,
@@ -644,6 +725,7 @@ export default class MainScene extends Phaser.Scene {
         }
 
         this.updateLasers(scaledDelta)
+        this.updateMeteorites(scaledDelta)
         this.updateMiningSites(scaledDelta)
         this.GUI.updateBaseMonitor()
         this.GUI.update()
@@ -669,6 +751,10 @@ export default class MainScene extends Phaser.Scene {
             laser.update(delta)
         }
         this.lasers = this.lasers.filter(laser => !laser.dead)
+    }
+
+    private updateMeteorites(delta: number) {
+        this.meteorites = this.meteorites.filter(meteorite => meteorite.update(delta))
     }
 
     private updateMiningSites(delta: number) {
@@ -701,6 +787,7 @@ export default class MainScene extends Phaser.Scene {
             robot.update(delta)
             robot.aim(this.player.getPosition())
         }
+        this.updateNearbyEnemyHints()
         this.robots.connectWeldingBlocks()
         this.robots.connectFreshBlocks()
         this.updateRobotSounds()
@@ -709,6 +796,31 @@ export default class MainScene extends Phaser.Scene {
             this.robotCache.save()
         }
 
+    }
+
+    private updateNearbyEnemyHints() {
+        const kinds = nearbyEnemyHintKinds(
+            this.robots.robots,
+            this.player.getPosition(),
+            GameConstants.game.enemyHintRadius
+        )
+        for (const kind of kinds) {
+            if (this.shownEnemyHintKinds.has(kind)) continue
+            this.shownEnemyHintKinds.add(kind)
+            if (kind === "mobile") {
+                triggerHint(
+                    this.chat,
+                    "mobile-enemy-nearby",
+                    "[hint] A mobile enemy robot is nearby! Be wary"
+                )
+            } else {
+                triggerHint(
+                    this.chat,
+                    "immobile-enemy-nearby",
+                    "[hint] An immobile enemy robot is nearby! Be cautious"
+                )
+            }
+        }
     }
 
     public updateRobotSounds() {
@@ -754,7 +866,10 @@ export default class MainScene extends Phaser.Scene {
     public async shootAtPosition(shooter: IGameFighter, targetPosition: XY) {
         const energyCost = shooter.shootLaser()
         if (energyCost > 0) {
-            new LaserShot(this, shooter, this.robots.robots, targetPosition)
+            const targets = shooter instanceof ModularRobot && shooter.team === RobotTeams.enemy
+                ? getEnemyShotTargets(shooter, this.robots.robots, this.player)
+                : this.robots.robots
+            new LaserShot(this, shooter, targets, targetPosition)
         } else this.cancelAction()
     }
 
@@ -796,7 +911,7 @@ const config: Phaser.Types.Core.GameConfig = {
         mode: Phaser.Scale.FIT,
         autoCenter: Phaser.Scale.CENTER_BOTH
     },
-    scene: [MainMenu, MainScene, PauseMenu, QuotaMenu]
+    scene: [MainMenu, MainScene, PauseMenu, QuotaMenu, SettingsMenu]
 }
 
 new Phaser.Game(config)

@@ -25,7 +25,7 @@ vi.mock("phaser", () => {
             this.x = x
             this.y = y
             this.texture = { key: texture }
-            this.width = this.height = texture === "other/box-shadow" ? 32 : 16
+            this.width = this.height = texture === "effects/box-shadow" ? 32 : 16
         }
         get displayWidth() { return this.width * this.scaleX }
         get displayHeight() { return this.height * this.scaleY }
@@ -46,6 +46,7 @@ vi.mock("phaser", () => {
     }
     return {
         Physics: { Arcade: { Image } },
+        Math: { Linear: (start: number, end: number, progress: number) => start + (end - start) * progress },
         Display: { Color: { GetColor: (r: number, g: number, b: number) => (r << 16) | (g << 8) | b } },
         TintModes: { FILL: 1 }
     }
@@ -53,6 +54,7 @@ vi.mock("phaser", () => {
 vi.mock("../bots/ModularRobot", () => ({ default: class {} }))
 
 import ModularBlock from "../bots/parts-and-blocks/ModularBlock"
+import Meteorite from "../main/Meteorite"
 import MineralDeposit from "../main/MineralDeposit"
 import WheelBlock from "../bots/parts-and-blocks/WheelBlock"
 import BaseWheelBlock from "../bots/parts-and-blocks/BaseWheelBlock"
@@ -161,6 +163,34 @@ describe("block shadows", () => {
         expect([scene.resourceDrops[0].image.x, scene.resourceDrops[0].image.y]).toEqual([100, 200])
     })
 
+    it("expires block freshness when a detached block is reset", () => {
+        vi.spyOn(ModularBlock.prototype, "resetHP").mockImplementation(() => {})
+        const { scene } = createScene()
+        const block = new ModularBlock(
+            scene, xy(), BlockDefinition.aluminum, { getPosition: () => xy() } as any
+        )
+
+        expect(block.isFresh).toBe(true)
+        block.expireFreshness()
+        expect(block.isFresh).toBe(false)
+    })
+
+    it("keeps the meteorite shadow at the crash site's y-level until impact", () => {
+        const { scene, shadows } = createScene()
+        const onImpact = vi.fn()
+        const meteorite = new Meteorite(scene, xy(0, 0), xy(100, 300), onImpact)
+        const shadow = shadows[0]
+
+        meteorite.update(1000)
+        expect(meteorite.x).toBeCloseTo(100 / 3)
+        expect(meteorite.y).toBe(100)
+        expect(shadow.y).toBe(300)
+        expect(onImpact).not.toHaveBeenCalled()
+
+        expect(meteorite.update(2000)).toBe(false)
+        expect(onImpact).toHaveBeenCalledOnce()
+    })
+
     it("respawns a depleted mineral deposit at its next world position", () => {
         const { scene } = createScene()
         const nextPosition = vi.fn(() => xy(-500, 300))
@@ -177,12 +207,12 @@ describe("block shadows", () => {
         const { scene, shadows } = createScene()
         const block = new ModularBlock(scene, xy(), BlockDefinition.steel, { getPosition: () => xy(100, 200) } as any)
         const shadow = shadows[0]
-        expect(shadow.texture.key).toBe(ImageAssets.other.boxShadow.key)
+        expect(shadow.texture.key).toBe(ImageAssets.effects.boxShadow.key)
         expect(shadow.alpha).toBe(0.3)
         expect([shadow.x, shadow.y]).toEqual([108 + BOX_SHADOW_CORNER_OFFSET.x, 192 + BOX_SHADOW_CORNER_OFFSET.y])
         block.image.setPosition(120, 220)
         block.image.setTexture("aluminum")
-        expect(shadow.texture.key).toBe(ImageAssets.other.boxShadow.key)
+        expect(shadow.texture.key).toBe(ImageAssets.effects.boxShadow.key)
         expect([shadow.x, shadow.y]).toEqual([128 + BOX_SHADOW_CORNER_OFFSET.x, 212 + BOX_SHADOW_CORNER_OFFSET.y])
         block.image.setScale(2)
         expect([shadow.x, shadow.y]).toEqual([136 + BOX_SHADOW_CORNER_OFFSET.x, 204 + BOX_SHADOW_CORNER_OFFSET.y])
@@ -253,7 +283,7 @@ describe("block shadows", () => {
         tread.update()
 
         expect(setRotation).not.toHaveBeenCalled()
-        expect(images.some(image => image.texture.key === ImageAssets.other.wheelChassis.key)).toBe(false)
+        expect(images.some(image => image.texture.key === ImageAssets.misc.wheelChassis.key)).toBe(false)
     })
 })
 

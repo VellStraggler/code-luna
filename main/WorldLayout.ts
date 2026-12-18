@@ -18,8 +18,18 @@ export function startingPositions(bounds: Bounds, debug: boolean, baseHeight: nu
     }
 }
 
+export function meteoriteMinimumCenterDistance(siteIndex: number) {
+    return siteIndex > 0 && siteIndex < GameConstants.game.mineralDepositCount
+        ? GameConstants.game.meteoriteCenterExclusionRadius
+        : undefined
+}
+
 export function randomMineralPosition(
-    bounds: Bounds, width: number, height: number, circle?: CircularWorldBounds
+    bounds: Bounds,
+    width: number,
+    height: number,
+    circle?: CircularWorldBounds,
+    minimumCenterDistance?: number
 ) {
     const halfWidth = Math.min(width / 2, (bounds.right - bounds.left) / 2)
     const halfHeight = Math.min(height / 2, (bounds.bottom - bounds.top) / 2)
@@ -29,8 +39,12 @@ export function randomMineralPosition(
             bounds.left + halfWidth + Math.random() * (bounds.right - bounds.left - 2 * halfWidth),
             bounds.top + halfHeight + Math.random() * (bounds.bottom - bounds.top - 2 * halfHeight)
         )
-    } while (circle && !isRectangleInsideCircle(
-        position.x - halfWidth, position.y - halfHeight, halfWidth * 2, halfHeight * 2, circle
+    } while (circle && (
+        !isRectangleInsideCircle(
+            position.x - halfWidth, position.y - halfHeight, halfWidth * 2, halfHeight * 2, circle
+        ) ||
+        (minimumCenterDistance !== undefined &&
+            Math.hypot(position.x - circle.x, position.y - circle.y) < minimumCenterDistance)
     ))
     return position
 }

@@ -15,6 +15,7 @@ import MyColors from "../../main/MyColors"
 import { calculateBlockDropResources } from "../../main/gameRules"
 import BlockVisuals from "./BlockVisuals"
 import { ImageAssets, SoundAssets } from "../../main/AssetManifest"
+import { RobotTeams } from "../../main/RobotTeam"
 
 
 export default class ModularBlock extends BaseGameItem {
@@ -109,6 +110,11 @@ export default class ModularBlock extends BaseGameItem {
         }
     }
 
+    public expireFreshness() {
+        this.createdAt = this.scene.time.now - BLOCK_FRESHNESS_MS
+        this.updateFreshness()
+    }
+
     public canAutoConnectTo(other: ModularBlock): boolean {
         if (this.isHeldByPlayer || other.isHeldByPlayer ||
             this.robot === other.robot ||
@@ -149,7 +155,7 @@ export default class ModularBlock extends BaseGameItem {
         const sparkY = (this.image.y + otherBlock.image.y) / 2
         this.robot.position = xy(this.image.x, this.image.y).subtract(this.localPos)
         this.robot.absorb(otherBlock.robot, offset)
-        const spark = this.scene.add.image(sparkX, sparkY, ImageAssets.other.weld.key)
+        const spark = this.scene.add.image(sparkX, sparkY, ImageAssets.effects.weld.key)
             .setDepth(BLOCK_DEPTH + 1)
         this.scene.uiCamera.ignore(spark)
         this.scene.addWorldObject(spark)
@@ -197,7 +203,7 @@ export default class ModularBlock extends BaseGameItem {
         }
         this.modularParts.push(part)
         this.visuals.addPart(part.image, part.assetKey === PART_DRILL_NAME)
-        this.storedGas += STARTING_GAS_PER_ITEM
+        if (this.robot.team === RobotTeams.player) this.storeGas(STARTING_GAS_PER_ITEM)
         this.scene.uiCamera.ignore(part.image)
         this.updateDamageTint()
         this.updateFreshness()
@@ -222,6 +228,7 @@ export default class ModularBlock extends BaseGameItem {
         if (!sourceRobot.blocks.includes(this) || sourceRobot.blocks.length <= 1) return
         sourceRobot.remove(this)
         this.resetHP()
+        this.expireFreshness()
         let newRobot = ModularRobot.createFromBlock(scene, this)
         robots.push(newRobot)
         sourceRobot.splitDisconnected()
@@ -293,6 +300,30 @@ export default class ModularBlock extends BaseGameItem {
 
     getEnergyLimit() {
         return this.blockType.storage
+    }
+
+    storeGas(amount: number): number {
+        if (this.robot.team !== RobotTeams.player) {
+            this.storedGas = 0
+            this.storedStone = 0
+            return amount
+        }
+        const free = Math.max(0, this.getEnergyLimit() - this.storedGas - this.storedStone)
+        const stored = Math.min(Math.max(0, amount), free)
+        this.storedGas += stored
+        return amount - stored
+    }
+
+    storeStone(amount: number): number {
+        if (this.robot.team !== RobotTeams.player) {
+            this.storedGas = 0
+            this.storedStone = 0
+            return amount
+        }
+        const free = Math.max(0, this.getEnergyLimit() - this.storedGas - this.storedStone)
+        const stored = Math.min(Math.max(0, amount), free)
+        this.storedStone += stored
+        return amount - stored
     }
 
     addEnemyCollider(scene: MainScene, offender: HPImage | Phaser.Physics.Arcade.Image) {

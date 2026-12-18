@@ -52,7 +52,7 @@ function createMenu(Menu: typeof PauseMenu | typeof QuotaMenu = PauseMenu, sandb
 describe("pause menu", () => {
     it("returns to the same game without starting a new scene", () => {
         const { buttons, labels, scene, shutdown } = createMenu()
-        expect(labels).toEqual(["Paused", "Main Menu", "Return to game"])
+        expect(labels).toEqual(["Paused", "Main Menu", "Return to game", "Settings"])
         buttons[2].pointerdown()
         expect(scene.resume).toHaveBeenCalledExactlyOnceWith("MainScene")
         expect(scene.stop).toHaveBeenCalledExactlyOnceWith()
@@ -90,7 +90,7 @@ describe("pause menu", () => {
 
     it("resets the sandbox into a fresh sandbox scene", () => {
         const { buttons, labels, scene } = createMenu(PauseMenu, true)
-        expect(labels).toEqual(["Paused", "Reset", "Main Menu", "Return to game"])
+        expect(labels).toEqual(["Paused", "Reset", "Main Menu", "Return to game", "Settings"])
         buttons[1].pointerdown()
         expect(scene.stop).toHaveBeenCalledExactlyOnceWith("MainScene")
         expect(scene.start).toHaveBeenCalledExactlyOnceWith("MainScene", { sandbox: true })

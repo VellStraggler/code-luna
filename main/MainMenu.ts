@@ -51,8 +51,8 @@ export default class MainMenu extends Phaser.Scene {
     }
 
     preload() {
-        loadImageAsset(this.load, import.meta.env.BASE_URL, ImageAssets.other.moon)
-        loadImageAsset(this.load, import.meta.env.BASE_URL, ImageAssets.other.earth)
+        loadImageAsset(this.load, import.meta.env.BASE_URL, ImageAssets.misc.moon)
+        loadImageAsset(this.load, import.meta.env.BASE_URL, ImageAssets.misc.earth)
     }
 
     create() {
@@ -72,7 +72,7 @@ export default class MainMenu extends Phaser.Scene {
         const moon = this.add.image(
             WINDOW_HALF.x + (MOON_TEXTURE_SIZE / 2 - MOON_TEXTURE_CENTER_X) * MOON_TEXTURE_SCALE,
             MOON_Y + (MOON_TEXTURE_SIZE / 2 - MOON_TEXTURE_CENTER_Y) * MOON_TEXTURE_SCALE,
-            ImageAssets.other.moon.key
+            ImageAssets.misc.moon.key
         ).setScale(MOON_TEXTURE_SCALE)
         this.add.circle(WINDOW_HALF.x, MOON_Y, MOON_EDGE_RADIUS, MyColors.black, 0)
             .setStrokeStyle(MOON_EDGE_STROKE_WIDTH, MyColors.black)
@@ -81,7 +81,7 @@ export default class MainMenu extends Phaser.Scene {
         )
         const planetX = WINDOW.x * 0.8
         const planetY = WINDOW_HALF.y + BUTTON_HEIGHT
-        this.earth = this.add.image(planetX, planetY, ImageAssets.other.earth.key)
+        this.earth = this.add.image(planetX, planetY, ImageAssets.misc.earth.key)
             .setDisplaySize(PLANET_RADIUS * 2, PLANET_RADIUS * 2)
         this.add.circle(planetX, planetY, PLANET_RADIUS, MyColors.black, 0)
             .setStrokeStyle(EARTH_EDGE_STROKE_WIDTH, MyColors.black)
@@ -125,6 +125,10 @@ export default class MainMenu extends Phaser.Scene {
         addMenuButton(this, "Sandbox mode", WINDOW_HALF.y + (summary ? 120 : 60), () => {
             if (this.starting) return
             this.start("MainScene", { sandbox: true })
+        })
+        addMenuButton(this, "Settings", WINDOW_HALF.y + (summary ? 180 : 120), () => {
+            if (this.starting) return
+            this.scene.start("SettingsMenu", { returnScene: "MainMenu" })
         })
 
     }

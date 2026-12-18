@@ -14,11 +14,11 @@ export const PART_BATTERY_NAME = ImageAssets.parts.battery.key
 export const PART_TRANSMITTER_NAME = ImageAssets.parts.radioTransmitter.key
 export const PART_QR_NAME = "part/qr"
 export const PART_SOLAR_NAME = ImageAssets.parts.solarPanel.key
-export const PART_NULL_NAME = ImageAssets.other.null.key
+export const PART_NULL_NAME = ImageAssets.misc.null.key
 export const BLOCK_WHEEL_NAME = ImageAssets.blocks.wheel.key
 export const BLOCK_TREAD_NAME = ImageAssets.blocks.tread.key
 export const FACTORY_BLOCK = ImageAssets.blocks.factory.key
-export const WHEEL_CHASSIS_NAME = ImageAssets.other.wheelChassis.key
+export const WHEEL_CHASSIS_NAME = ImageAssets.misc.wheelChassis.key
 export const WELDER_PART = ImageAssets.parts.welder.key
 export const GAS_ORE = ImageAssets.icons.cosmoriteOre.key
 
@@ -71,6 +71,9 @@ export const CHAT_PANEL_CHARACTERS_PER_LINE = 34
 export const CHAT_PANEL_SCROLL_LINES = 3
 export const RESOURCE_DROP_ATTRACT_RANGE_METERS = 5
 export const RESOURCE_DROP_SPEED = 70
+export const RESOURCE_DROP_LIFETIME_MS = 3 * 60 * 1000
+export const CAMERA_FOLLOW_OFFSET = 100
+export const HINTS_STORAGE_KEY = "code-luna-hints-v2"
 
 // Movement and physics
 export const GAME_SPEED = 8000 / 60
@@ -127,8 +130,7 @@ export const LASER_LIFE = 2
 
 // Mining and refining
 export const DRILL_TARGET_RANGE_METERS = 10
-export const REFINEMENT_RATE_MS = 0.2
-export const MINING_RATE_MS = 2
+export const MINING_RATE_MS = 1
 export const STONE_MINE_RATE = 0.34
 export const GAS_MINE_RATE = 0.66
 
@@ -153,7 +155,7 @@ export default class GameConstants {
         iconScale: 2,
         statPrecision: 1,
         numberColor: MyColors.toCssHex(MyColors.black),
-        defaultIcon: ImageAssets.other.null.key
+        defaultIcon: ImageAssets.misc.null.key
     }
 
     static readonly chat = {
@@ -232,8 +234,8 @@ export default class GameConstants {
         cameraZoomSpeed: 0.005,
         minCameraZoom: 0.1,
         maxCameraZoom: 3,
-        moonOverlayStartZoom: 0.3,
-        moonOverlayFullOpacityZoom: 0.12,
+        moonOverlayStartZoom: 1,
+        moonOverlayFullOpacityZoom: 0.6,
         uiCameraZoom: 1,
         introMoonViewDurationMs: 500,
         introZoomDurationMs: 4000,
@@ -244,6 +246,17 @@ export default class GameConstants {
         initialPlayerY: 350,
         initialOreX: 500,
         initialOreY: 300,
+        startingMineOffsetX: 200,
+        tutorialRobotOffsetX: BLOCK_RES * 4,
+        enemyHintRadius: BLOCK_RES * 20,
+        meteoriteFlightDurationMs: 3000,
+        meteoriteApproachAngleRadians: Math.PI / 6,
+        meteoriteOutsideWorldMargin: BLOCK_RES * 2,
+        meteoriteCenterExclusionRadius: 1000,
+        smokeLifetimeMs: 3000,
+        smokeEndScale: 1.5,
+        smokeCloudOffsets: [-2, -1, 0, 1, 2],
+        smokeCloudSpacingPixels: BLOCK_RES,
         mineralDepositCount: 5,
         initialResourceAmount: 10,
         sandboxWorldScale: 0.5,
@@ -259,6 +272,11 @@ export default class GameConstants {
         launchGasCost: LAUNCH_GAS_COST,
         rocketLaunchHeightBlocks: 100,
         rocketLaunchDurationMs: 8000,
+        rocketShadowLifetimeMs: 10000,
+        rocketShadowTravelFactor: 0.5,
+        rocketShadowAlpha: 0.3,
+        rocketSmokeIntervalMs: 500,
+        rocketDepthBehindBase: 1,
         miningStorageReserve: 0.05,
         chatScrollBottomThreshold: 2
     }

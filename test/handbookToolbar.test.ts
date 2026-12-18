@@ -15,7 +15,7 @@ vi.mock("../gui/RobotChatPanel", () => ({ default: class {} }))
 
 import GUI from "../gui/gui"
 import { PlayerState } from "../player/Player"
-import GameConstants from "../main/constants"
+import GameConstants, { BLOCK_RES, SHADOW_DEPTH } from "../main/constants"
 import MyColors from "../main/MyColors"
 import { ImageAssets } from "../main/AssetManifest"
 
@@ -23,19 +23,24 @@ afterEach(() => vi.unstubAllGlobals())
 
 function createToolbar() {
     const images: { texture: string, setTexture: (texture: string) => unknown }[] = []
-    const object = () => {
-        const obj: any = { x: 0, y: 0, width: 20, height: 20 }
+    const object = (x = 0, y = 0) => {
+        const obj: any = { x, y, width: 20, height: 20 }
         for (const method of ["setStrokeStyle", "setInteractive", "setScrollFactor", "setDepth", "on",
-            "setScale", "setPosition", "setVisible"]) obj[method] = () => obj
+            "setScale", "setVisible", "setOrigin"]) obj[method] = () => obj
+        obj.setPosition = (nextX: number, nextY: number) => {
+            obj.x = nextX
+            obj.y = nextY
+            return obj
+        }
         return obj
     }
     const scene: any = {
         add: {
-            rectangle: object,
-            circle: object,
-            text: object,
-            image: (_x: number, _y: number, texture: string) => {
-                const image = Object.assign(object(), {
+            rectangle: (x: number, y: number) => object(x, y),
+            circle: (x: number, y: number) => object(x, y),
+            text: (x: number, y: number) => object(x, y),
+            image: (x: number, y: number, texture: string) => {
+                const image = Object.assign(object(x, y), {
                     texture,
                     setTexture(key: string) { this.texture = key; return this }
                 })
@@ -44,6 +49,7 @@ function createToolbar() {
             }
         },
         sound: { play: vi.fn() },
+        input: { activePointer: { x: 0, y: 0 } },
         player: {
             playerState: PlayerState.holdingNothing,
             toggleHoldingGun() { this.playerState = PlayerState.holdingGun; return true }
@@ -59,16 +65,43 @@ function createToolbar() {
     gui.bringBookForward = vi.fn()
     gui.bringMonitorForward = vi.fn()
     gui.selectTool = vi.fn()
+    gui.toolCursor = { setVisible: vi.fn(), update: vi.fn(), getGameObject: vi.fn() }
     gui.initPlayerTools()
     return { gui, scene, bookImage: images[3] }
 }
 
 describe("handbook toolbar", () => {
+    it("moves the weld and factory icons to the pointer and restores them on deselection", () => {
+        const { gui } = createToolbar()
+        const weldButton = gui.playerTools.iconButtons[1]
+        const factoryButton = gui.playerTools.iconButtons[2]
+        const weldIcon = weldButton.getObjects()[1]
+        const factoryIcon = factoryButton.getObjects()[1]
+        const weldSlot = { x: weldIcon.x, y: weldIcon.y }
+        const factorySlot = { x: factoryIcon.x, y: factoryIcon.y }
+
+        weldButton.select()
+        weldButton.followPointer(120, 240)
+        expect([weldIcon.x, weldIcon.y]).toEqual([120, 240])
+        weldButton.deselect()
+        expect([weldIcon.x, weldIcon.y]).toEqual([weldSlot.x, weldSlot.y])
+
+        factoryButton.select()
+        factoryButton.followPointer(160, 280)
+        expect([factoryIcon.x, factoryIcon.y]).toEqual([160, 280])
+        factoryButton.deselect()
+        expect([factoryIcon.x, factoryIcon.y]).toEqual([factorySlot.x, factorySlot.y])
+    })
+
     it("keeps monitors closed without changing player visibility while suppressed", () => {
         const gui: any = Object.create(GUI.prototype)
         const player = { setVisible: vi.fn(), visible: false }
         gui.isSuppressed = true
         gui.scene = { player, physics: { overlap: vi.fn(() => true) } }
+        gui.toolCursor = { setVisible: vi.fn() }
+        gui.playerTools = {
+            iconButtons: [{}, { restoreIcon: vi.fn() }, { restoreIcon: vi.fn() }]
+        }
         gui.baseGUI = { isVisible: false }
         gui.toggleBaseGUI = vi.fn()
 
@@ -186,14 +219,48 @@ describe("handbook toolbar", () => {
         function createLaunch() {
             const gui: any = Object.create(GUI.prototype)
             const callbacks = new Map<number, () => void>()
-            const rocket = { y: 100, destroy: vi.fn() }
+            const smokeEvents: any[] = []
+            const rocket: any = { x: 22, y: 100, depth: 0, active: true }
+            rocket.destroy = vi.fn(() => { rocket.active = false })
+            rocket.getBottomCenter = vi.fn(() => ({ x: rocket.x, y: rocket.y + 8 }))
+            rocket.setDepth = vi.fn((depth: number) => {
+                rocket.depth = depth
+                return rocket
+            })
+            const smoke: any = {
+                setScale() { return this },
+                setAlpha() { return this },
+                setDepth() { return this },
+                destroy: vi.fn()
+            }
+            const rocketShadow = {
+                setAlpha: vi.fn(function (this: any) { return this }),
+                setDepth: vi.fn(function (this: any) { return this }),
+                destroy: vi.fn()
+            }
             const scene: any = {
-                playerBase: { getBounds: () => ({ left: 10, top: 100, width: 48 }) },
-                add: { image: vi.fn(() => rocket) },
+                playerBase: {
+                    depth: 300,
+                    getBounds: () => ({ left: 10, top: 100, width: 48 })
+                },
+                add: {
+                    image: vi.fn((_x: number, _y: number, texture: string) => {
+                        if (texture === ImageAssets.misc.rocket.key) return rocket
+                        if (texture === ImageAssets.effects.boxShadow.key) return rocketShadow
+                        return smoke
+                    })
+                },
                 addWorldObject: vi.fn(),
                 cancelAction: vi.fn(),
                 pauseGame: vi.fn(),
-                time: { delayedCall: (delay: number, callback: () => void) => callbacks.set(delay, callback) },
+                time: {
+                    delayedCall: (delay: number, callback: () => void) => callbacks.set(delay, callback),
+                    addEvent: vi.fn((config: any) => {
+                        const event = { ...config, remove: vi.fn() }
+                        smokeEvents.push(event)
+                        return event
+                    })
+                },
                 tweens: { add: vi.fn() }
             }
             gui.scene = scene
@@ -204,13 +271,31 @@ describe("handbook toolbar", () => {
             gui.handbook = { isVisible: true }
             gui.closeMonitor = vi.fn()
             gui.closeBook = vi.fn()
-            return { gui, scene, rocket, callbacks }
+            const rocketTweens = () => scene.tweens.add.mock.calls
+                .map(([config]: [any]) => config)
+                .filter((config: any) => config.targets === rocket)
+            const rocketShadowTweens = () => scene.tweens.add.mock.calls
+                .map(([config]: [any]) => config)
+                .filter((config: any) => config.targets === rocketShadow)
+            return { gui, scene, rocket, rocketShadow, callbacks, rocketTweens, rocketShadowTweens, smokeEvents }
         }
 
         it("counts down in place before launching and credits the payload on departure", () => {
-            const { gui, scene, rocket, callbacks } = createLaunch()
+            const {
+                gui,
+                scene,
+                rocket,
+                rocketShadow,
+                callbacks,
+                rocketTweens,
+                rocketShadowTweens,
+                smokeEvents
+            } = createLaunch()
             gui.deployRocket()
-            expect(scene.add.image).toHaveBeenCalledWith(22, 100, ImageAssets.other.rocket.key)
+            expect(scene.add.image).toHaveBeenCalledWith(22, 100, ImageAssets.misc.rocket.key)
+            expect(rocket.setDepth).toHaveBeenCalledExactlyOnceWith(
+                scene.playerBase.depth - GameConstants.game.rocketDepthBehindBase
+            )
             expect(gui.mainStats.incGas).toHaveBeenCalledWith(-(20 + GameConstants.game.launchGasCost))
             expect(gui.launchCountdown).toEqual({
                 hidden: false, textContent: "3...        ", style: { transform: "translate(-50%, -50%)" }
@@ -225,12 +310,55 @@ describe("handbook toolbar", () => {
             callbacks.get(3000)!()
             expect(gui.launchCountdown.textContent).toBe("Lift-off")
             expect(gui.launchCountdown.style.transform).toBe("translate(-50%, -50%) scale(0.75)")
-            expect(scene.tweens.add).toHaveBeenCalledOnce()
-            expect(scene.tweens.add.mock.calls[0][0].duration).toBeGreaterThan(4000)
+            expect(scene.add.image).toHaveBeenCalledWith(
+                rocket.x,
+                rocket.y + 8,
+                ImageAssets.effects.smoke.key
+            )
+            expect(scene.add.image).toHaveBeenCalledWith(
+                rocket.x,
+                rocket.y + 8,
+                ImageAssets.effects.boxShadow.key
+            )
+            expect(rocketShadow.setAlpha).toHaveBeenCalledWith(GameConstants.game.rocketShadowAlpha)
+            expect(rocketShadow.setDepth).toHaveBeenCalledWith(SHADOW_DEPTH)
+            expect(rocketShadowTweens()[0]).toMatchObject({
+                y: rocket.y + 8 - GameConstants.game.rocketLaunchHeightBlocks * BLOCK_RES / 2,
+                duration: GameConstants.game.rocketLaunchDurationMs,
+                ease: "Cubic.easeIn"
+            })
+            expect(rocketShadowTweens()[1]).toMatchObject({
+                scaleX: 0,
+                scaleY: 0,
+                duration: GameConstants.game.rocketShadowLifetimeMs
+            })
+            expect(scene.add.image.mock.calls.filter(
+                ([, , texture]: unknown[]) => texture === ImageAssets.effects.smoke.key
+            )).toHaveLength(1)
+            expect(smokeEvents[0].delay).toBe(GameConstants.game.rocketSmokeIntervalMs)
+            expect(smokeEvents[0].loop).toBe(true)
+            expect(scene.tweens.add).toHaveBeenCalledTimes(4)
+            rocket.y = 80
+            smokeEvents[0].callback()
+            expect(scene.add.image).toHaveBeenLastCalledWith(
+                rocket.x,
+                rocket.y + 8,
+                ImageAssets.effects.smoke.key
+            )
+            expect(rocketTweens()[0].duration).toBeGreaterThan(4000)
+            expect(rocketTweens()[0].ease).toBe("Cubic.easeIn")
             expect(gui.mainStats.gasToShip).toBe(0)
-            scene.tweens.add.mock.calls[0][0].onComplete()
+            rocketTweens()[0].onComplete()
+            smokeEvents[0].callback()
+            expect(scene.add.image.mock.calls.filter(
+                ([, , texture]: unknown[]) => texture === ImageAssets.effects.smoke.key
+            )).toHaveLength(2)
+            expect(smokeEvents[0].remove).toHaveBeenCalledWith(false)
+            expect(rocket.setDepth).toHaveBeenCalledOnce()
             expect(gui.mainStats.gasToShip).toBe(20)
             expect(rocket.destroy).toHaveBeenCalledOnce()
+            rocketShadowTweens()[1].onComplete()
+            expect(rocketShadow.destroy).toHaveBeenCalledOnce()
             callbacks.get(4000)!()
             expect(gui.launchCountdown.hidden).toBe(true)
             expect(gui.launchInProgress).toBe(false)
@@ -254,22 +382,26 @@ describe("handbook toolbar", () => {
             gui.launchAmount = 20
             gui.deployRocket()
             expect(gui.mainStats.incGas).toHaveBeenCalledOnce()
-            expect(scene.add.image).toHaveBeenCalledOnce()
+            expect(scene.add.image.mock.calls.filter(
+                ([, , texture]: unknown[]) => texture === ImageAssets.misc.rocket.key
+            )).toHaveLength(1)
             expect(scene.cancelAction).toHaveBeenCalledTimes(3)
         })
 
         it("announces reaching the quota once and opens the completion menu after five seconds", () => {
-            const { gui, scene, callbacks } = createLaunch()
+            const { gui, scene, callbacks, rocketTweens } = createLaunch()
             gui.mainStats.gasToShip = GameConstants.game.gasQuota - 20
             gui.deployRocket()
             callbacks.get(3000)!()
             callbacks.get(4000)!()
-            scene.tweens.add.mock.calls[0][0].onComplete()
+            rocketTweens()[0].onComplete()
             expect(gui.launchCountdown.textContent).toBe("Quota has been met.")
             expect(gui.launchCountdown.hidden).toBe(false)
             gui.launchAmount = 20
             gui.deployRocket()
-            expect(scene.add.image).toHaveBeenCalledOnce()
+            expect(scene.add.image.mock.calls.filter(
+                ([, , texture]: unknown[]) => texture === ImageAssets.misc.rocket.key
+            )).toHaveLength(1)
             expect(scene.pauseGame).not.toHaveBeenCalled()
             callbacks.get(5000)!()
             expect(gui.launchCountdown.hidden).toBe(true)
@@ -278,20 +410,20 @@ describe("handbook toolbar", () => {
             gui.deployRocket()
             callbacks.get(3000)!()
             callbacks.get(4000)!()
-            scene.tweens.add.mock.calls[1][0].onComplete()
+            rocketTweens()[1].onComplete()
             expect(gui.launchCountdown.hidden).toBe(true)
             expect(scene.pauseGame).toHaveBeenCalledOnce()
         })
 
         it("waits for an overlapping countdown before announcing the quota", () => {
-            const { gui, scene, callbacks } = createLaunch()
+            const { gui, scene, callbacks, rocketTweens } = createLaunch()
             gui.mainStats.gasToShip = GameConstants.game.gasQuota - 20
             gui.deployRocket()
             callbacks.get(3000)!()
             callbacks.get(4000)!()
             gui.launchAmount = 20
             gui.deployRocket()
-            scene.tweens.add.mock.calls[0][0].onComplete()
+            rocketTweens()[0].onComplete()
             expect(gui.launchCountdown.textContent).toBe("3...        ")
             expect(callbacks.has(5000)).toBe(false)
             callbacks.get(3000)!()
@@ -356,13 +488,13 @@ describe("handbook toolbar", () => {
         const { gui, scene, bookImage } = createToolbar()
         gui.selectToolbarItem(3)
         expect(gui.handbook.isVisible).toBe(true)
-        expect(bookImage.texture).toBe(ImageAssets.other.openBook.key)
+        expect(bookImage.texture).toBe(ImageAssets.tools.openBook.key)
         expect(scene.player.playerState).toBe(PlayerState.holdingHandbook)
         expect(scene.sound.play).toHaveBeenCalledWith("select")
 
         gui.selectToolbarItem(3)
         expect(gui.handbook.isVisible).toBe(false)
-        expect(bookImage.texture).toBe(ImageAssets.other.closedBook.key)
+        expect(bookImage.texture).toBe(ImageAssets.tools.closedBook.key)
         expect(scene.player.playerState).toBe(PlayerState.holdingNothing)
         expect(gui.playerTools.iconButtons[3].selected).toBe(false)
         expect(scene.sound.play.mock.calls.filter(([key]: [string]) => key === "select")).toHaveLength(1)
@@ -374,13 +506,13 @@ describe("handbook toolbar", () => {
         gui.selectToolbarItem(3)
         gui.selectToolbarItem(0)
         expect(gui.handbook.isVisible).toBe(false)
-        expect(bookImage.texture).toBe(ImageAssets.other.closedBook.key)
+        expect(bookImage.texture).toBe(ImageAssets.tools.closedBook.key)
         expect(scene.player.playerState).toBe(PlayerState.holdingGun)
         gui.selectToolbarItem(3)
         scene.sound.play.mockClear()
         gui.closeBook()
         expect(gui.playerTools.iconButtons[3].selected).toBe(false)
-        expect(bookImage.texture).toBe(ImageAssets.other.closedBook.key)
+        expect(bookImage.texture).toBe(ImageAssets.tools.closedBook.key)
         expect(scene.sound.play).toHaveBeenCalledExactlyOnceWith("deselect")
         gui.closeBook()
         expect(scene.sound.play).toHaveBeenCalledTimes(1)

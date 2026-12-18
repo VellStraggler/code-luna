@@ -20,10 +20,10 @@ describe("asset loading", () => {
         loadAssets(loader as any, "/game/")
 
         expect(loader.image).toHaveBeenCalledWith(
-            ImageAssets.other.tileGround.key, "/game/assets/other/tile-ground.png"
+            ImageAssets.misc.tileGround.key, "/game/assets/misc/tile-ground.png"
         )
         expect(loader.image).toHaveBeenCalledWith(
-            ImageAssets.other.rocksTileOverlay.key, "/game/assets/other/rocks-tile-overlay.png"
+            ImageAssets.misc.rocksTileOverlay.key, "/game/assets/misc/rocks-tile-overlay.png"
         )
         expect(loader.image).toHaveBeenCalledWith(
             ImageAssets.blocks.factory.key, "/game/assets/block/factory.png"
@@ -33,6 +33,21 @@ describe("asset loading", () => {
         )
         expect(loader.image).toHaveBeenCalledWith(
             ImageAssets.tools.welder.key, "/game/assets/tools/weld-tool.png"
+        )
+        expect(loader.image).toHaveBeenCalledWith(
+            ImageAssets.tools.closedBook.key, "/game/assets/tools/closed-book.png"
+        )
+        expect(loader.image).toHaveBeenCalledWith(
+            ImageAssets.tools.openBook.key, "/game/assets/tools/open-book.png"
+        )
+        expect(loader.image).toHaveBeenCalledWith(
+            ImageAssets.effects.boxShadow.key, "/game/assets/effects/box-shadow.png"
+        )
+        expect(loader.image).toHaveBeenCalledWith(
+            ImageAssets.effects.smoke.key, "/game/assets/effects/smoke.png"
+        )
+        expect(loader.image).toHaveBeenCalledWith(
+            ImageAssets.effects.weld.key, "/game/assets/effects/weld.png"
         )
         expect(loader.image).toHaveBeenCalledWith("player/down-f0", "/game/assets/player/down-f0.png")
         expect(loader.image).toHaveBeenCalledWith("player/down-f1", "/game/assets/player/down-f1.png")

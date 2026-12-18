@@ -184,6 +184,27 @@ export default class ModularRobots {
         return robot
     }
 
+    createTutorialRobot(x: number, y: number): ModularRobot {
+        const robot = ModularRobot.create(
+            this.scene, x, y, BlockDefinition.aluminum, undefined, RobotTeams.player
+        )
+        robot.addPart(PartDefinition.partCpu).addPart(PartDefinition.partDrill)
+        const block = robot.blocks[0]
+        for (const part of block.modularParts) {
+            part.assignPosition(1, 0)
+            part.localPos = part.localPos.multiply(BLOCK_RES)
+        }
+        robot.addBlockType(BlockDefinition.wheel, 0, -1)
+            .reload()
+        robot.functions = [
+            { name: "goRight", body: "move(6, 0)", expanded: true },
+            { name: "goLeft", body: "move(-6, 0)", expanded: true }
+        ]
+        for (const robotBlock of robot.blocks) robotBlock.update(false)
+        this.push(robot)
+        return robot
+    }
+
     registerBlocks(robot: ModularRobot) {
         for (const block of robot.blocks) {
             if (this.registeredBlocks.has(block)) continue

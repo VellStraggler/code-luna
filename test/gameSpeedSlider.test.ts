@@ -7,9 +7,16 @@ function createSlider() {
     const circles: any[] = []
     const texts: any[] = []
     const inputHandlers = new Map<string, (...args: any[]) => void>()
-    const createObject = (kind: "rectangle" | "circle" | "text", x: number, y: number, text = "") => {
+    const createObject = (
+        kind: "rectangle" | "circle" | "text",
+        x: number,
+        y: number,
+        text = "",
+        width = 0,
+        height = 0
+    ) => {
         const object: any = {
-            x, y, text,
+            x, y, text, width, height,
             setOrigin: () => object,
             setScrollFactor: () => object,
             setDepth: () => object,
@@ -36,7 +43,8 @@ function createSlider() {
     }
     const scene: any = {
         add: {
-            rectangle: (x: number, y: number) => createObject("rectangle", x, y),
+            rectangle: (x: number, y: number, width: number, height: number) =>
+                createObject("rectangle", x, y, "", width, height),
             circle: (x: number, y: number) => createObject("circle", x, y),
             text: (x: number, y: number, text: string) => createObject("text", x, y, text)
         },
@@ -59,6 +67,12 @@ describe("sandbox game speed slider", () => {
         const distances = trackMarkers.slice(1).map((marker, index) => marker.x - trackMarkers[index].x)
         expect(distances.every(distance => Math.abs(distance - distances[0]) < 1e-10)).toBe(true)
         expect(texts.slice(2).map(text => text.text)).toEqual(SANDBOX_GAME_SPEEDS.map(String))
+        const panelLeft = rectangles[0].x - rectangles[0].width / 2
+        const panelRight = rectangles[0].x + rectangles[0].width / 2
+        expect(texts[0].x - panelLeft).toBeGreaterThan(10)
+        expect(panelRight - texts[1].x).toBeGreaterThan(10)
+        expect(trackMarkers[0].y - texts[0].y).toBeLessThan(34)
+        expect(texts[2].y - trackMarkers[0].y).toBeLessThan(15)
 
         const pointerX = trackMarkers[4].x
         trackHitArea.handlers.pointerdown(

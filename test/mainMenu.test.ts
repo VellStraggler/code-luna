@@ -111,16 +111,16 @@ describe("main menu", () => {
         const { menu, images, circles } = createMenu(null)
         menu.preload()
         menu.create()
-        const moon = images.find(image => image.texture === ImageAssets.other.moon.key)
-        const earth = images.find(image => image.texture === ImageAssets.other.earth.key)
+        const moon = images.find(image => image.texture === ImageAssets.misc.moon.key)
+        const earth = images.find(image => image.texture === ImageAssets.misc.earth.key)
         const shadow = circles.find(circle => circle.alpha === 0.8)
         const visibleDiameter = ((224 - 32) + (221 - 29)) / 2 * moon.scale
 
         expect(menu.load.image).toHaveBeenCalledWith(
-            ImageAssets.other.moon.key, `${import.meta.env.BASE_URL}assets/other/moon.png`
+            ImageAssets.misc.moon.key, `${import.meta.env.BASE_URL}assets/misc/moon.png`
         )
         expect(menu.load.image).toHaveBeenCalledWith(
-            ImageAssets.other.earth.key, `${import.meta.env.BASE_URL}assets/other/earth.png`
+            ImageAssets.misc.earth.key, `${import.meta.env.BASE_URL}assets/misc/earth.png`
         )
         expect(visibleDiameter).toBeCloseTo(WINDOW.x)
         expect(moon.x + ((32 + 224) / 2 - 128) * moon.scale).toBeCloseTo(WINDOW_HALF.x)
@@ -199,7 +199,7 @@ describe("main menu", () => {
     it("moves the larger sun fully through both screen edges without popping into view", () => {
         const { menu, circles, images, movementControls } = createMenu(null)
         const sun = circles.find(circle => circle.color === MyColors.white && circle.radius === 80)
-        const earth = images.find(image => image.texture === ImageAssets.other.earth.key)
+        const earth = images.find(image => image.texture === ImageAssets.misc.earth.key)
         const earthX = earth.x
         expect(movementControls.hidden).toBe(true)
         expect(sun.radius).toBe(80)
@@ -237,7 +237,7 @@ describe("main menu", () => {
 
     it("darkens the planet on contact and restores it as the sun leaves", () => {
         const { menu, circles, images } = createMenu(null)
-        const earth = images.find(image => image.texture === ImageAssets.other.earth.key)
+        const earth = images.find(image => image.texture === ImageAssets.misc.earth.key)
         const sun = circles.find(circle => circle.color === MyColors.white && circle.radius === 80)
         const offset = (distance: number) => Math.sqrt(distance ** 2 - (earth.y - sun.y) ** 2)
         const timeAt = (x: number) => (x + sun.radius) / (WINDOW.x + 2 * sun.radius) * 5000
@@ -301,7 +301,7 @@ describe("main menu", () => {
         expect(labels.indexOf("Continue (100/1000, 4 robots)")).toBeLessThan(labels.indexOf("Start New"))
         expect(labels.indexOf("Start New")).toBeLessThan(labels.indexOf("Sandbox mode"))
         expect(buttons.map(button => button.y)).toEqual([
-            WINDOW_HALF.y, WINDOW_HALF.y + 60, WINDOW_HALF.y + 120
+            WINDOW_HALF.y, WINDOW_HALF.y + 60, WINDOW_HALF.y + 120, WINDOW_HALF.y + 180
         ])
         expect(menu.load.image).not.toHaveBeenCalled()
         expect(menu.load.audio).not.toHaveBeenCalled()
@@ -327,7 +327,7 @@ describe("main menu", () => {
 
     it("omits continue without a save and offers sandbox mode", () => {
         const { buttons, labels, start } = createMenu(null)
-        expect(buttons).toHaveLength(2)
+        expect(buttons).toHaveLength(3)
         expect(buttons[0].y).toBe(WINDOW_HALF.y)
         expect(buttons[1].y).toBe(WINDOW_HALF.y + 60)
         expect(labels.some(label => label.startsWith("Continue"))).toBe(false)

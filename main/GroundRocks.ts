@@ -3,6 +3,14 @@ import type MainScene from "../CodeLuna"
 import GameConstants from "./constants"
 import { isRectangleInsideCircle, type CircularWorldBounds } from "./WorldBoundary"
 import { ImageAssets } from "./AssetManifest"
+import { triggerHint } from "./Hints"
+
+const ROCK_HINT_KEY = "sharp-rocks"
+const ROCK_HINT = "[hint] You've been cut by sharp rocks. Use a robot to push you across rocky terrain instead."
+
+export function triggerRockHint(scene: MainScene) {
+    triggerHint(scene.chat, ROCK_HINT_KEY, ROCK_HINT)
+}
 
 export function createGroundRocks(
     scene: MainScene,
@@ -28,7 +36,7 @@ export function createGroundRocks(
             if (!selected || nearSpawn || (circle && !isRectangleInsideCircle(x, y, tileWidth, tileHeight, circle))) continue
 
             const rock = rocks.create(
-                x + tileWidth / 2, y + tileHeight / 2, ImageAssets.other.rocksTileOverlay.key
+                x + tileWidth / 2, y + tileHeight / 2, ImageAssets.misc.rocksTileOverlay.key
             )
                 .setDepth(ground.depth + 1)
             scene.addWorldObject(rock)
@@ -43,7 +51,9 @@ export function damagePlayerOnGroundRocks(
     const chance = GameConstants.ground.rockDamageChance
     if (!walking || delta <= 0 || chance <= 0 || !scene.physics.overlap(scene.player, rocks)) return
     if (Math.random() < chance) {
-        scene.player.takeDamage(GameConstants.ground.rockDamagePerSecond * delta / (1000 * chance))
+        scene.player.takeDamage(GameConstants.ground.rockDamagePerSecond *
+            Math.max(delta, 100) / 1000)
+        triggerRockHint(scene)
         scene.cancelPlayerMovement()
     }
 }

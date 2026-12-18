@@ -7,7 +7,7 @@ import ModularRobot from "../bots/ModularRobot"
 import ModularBlock from "../bots/parts-and-blocks/ModularBlock"
 import { BlockDefinition } from "../bots/parts-and-blocks/BlockDefinition"
 import { PartDefinition } from "../bots/parts-and-blocks/PartDefinition"
-import GameConstants, { PART_CPU_NAME } from "../main/constants"
+import GameConstants, { BLOCK_FRESHNESS_MS, PART_CPU_NAME } from "../main/constants"
 import RobotCache from "../main/RobotCache"
 import PythonFunctions from "../main/PythonFunctions"
 import MainStats from "../player/MainStats"
@@ -51,6 +51,10 @@ function createRobot(scene: any, positions: [number, boolean][], register = true
             resetHP: vi.fn(),
             updateDamageTint: vi.fn(),
             updateFreshness: vi.fn(),
+            expireFreshness() {
+                this.createdAt = scene.time.now - BLOCK_FRESHNESS_MS
+                this.updateFreshness()
+            },
             update: vi.fn(),
             addPart(_scene: unknown, partType: PartDefinition) {
                 this.modularParts.push({
@@ -97,6 +101,8 @@ describe("robot functions during block transfers", () => {
         const fragment = scene.robots.robots.find((item: any) => item !== robot && item !== detached)
 
         expect(detached.functions).toBeNull()
+        expect(bridge.createdAt).toBe(scene.time.now - BLOCK_FRESHNESS_MS)
+        expect(fragment.blocks[0].createdAt).toBe(scene.time.now - BLOCK_FRESHNESS_MS)
         expect(fragment.functions).toEqual(robot.functions)
         expect(fragment.functions).not.toBe(robot.functions)
         expect(fragment.functions[0]).not.toBe(robot.functions[0])

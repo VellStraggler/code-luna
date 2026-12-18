@@ -1,7 +1,13 @@
 import * as Phaser from "phaser"
 import type MainScene from "../CodeLuna"
 import type Player from "../player/Player"
-import { BLOCK_DEPTH, BLOCK_RES, RESOURCE_DROP_ATTRACT_RANGE_METERS, RESOURCE_DROP_SPEED } from "./constants"
+import {
+    BLOCK_DEPTH,
+    BLOCK_RES,
+    RESOURCE_DROP_ATTRACT_RANGE_METERS,
+    RESOURCE_DROP_LIFETIME_MS,
+    RESOURCE_DROP_SPEED
+} from "./constants"
 import { ImageAssets } from "./AssetManifest"
 import WorldImage from "./WorldImage"
 
@@ -32,6 +38,10 @@ export default class ResourceDrop {
 
     update(delta: number, player: Player, collect: (texture: string, amount: number) => void) {
         this.elapsed += delta
+        if (this.elapsed >= RESOURCE_DROP_LIFETIME_MS) {
+            this.image.destroy()
+            return false
+        }
         const distance = Phaser.Math.Distance.Between(this.x, this.y, player.x, player.y)
         if (distance <= RESOURCE_DROP_ATTRACT_RANGE_METERS * BLOCK_RES) {
             const step = Math.min(distance, RESOURCE_DROP_SPEED * delta / 1000)

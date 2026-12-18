@@ -1,4 +1,6 @@
 import GameConstants, { PIXELS_PER_METER } from "./constants"
+import { BlockDefinition } from "../bots/parts-and-blocks/BlockDefinition"
+import { PART_CPU_NAME, PART_DISH_NAME } from "./constants"
 
 export const MINING_STORAGE_RESERVE = GameConstants.game.miningStorageReserve
 export const CHAT_SCROLL_BOTTOM_THRESHOLD = GameConstants.game.chatScrollBottomThreshold
@@ -99,6 +101,36 @@ export function removeLegacyStarterFunctions<T extends { name: string, body: str
 export function isStorageCapacityReached(stored: number, capacity: number, precision = 1) {
     return capacity > 0 &&
         Number(stored.toFixed(precision)) >= Number(capacity.toFixed(precision))
+}
+
+export type BaseRobotBlock = {
+    blockType: { assetKey: string }
+    localPos: { x: number, y: number }
+    modularParts?: { assetKey: string }[]
+}
+
+export function isBaseRobotConfiguration(blocks: BaseRobotBlock[]) {
+    if (blocks.length !== 8) return false
+    const expected = new Map([
+        ["-16,-16", BlockDefinition.frame.assetKey],
+        ["16,-16", BlockDefinition.aluminum.assetKey],
+        ["-16,0", BlockDefinition.aluminum.assetKey],
+        ["0,0", BlockDefinition.storage.assetKey],
+        ["16,0", BlockDefinition.aluminum.assetKey],
+        ["-16,16", BlockDefinition.aluminum.assetKey],
+        ["0,16", BlockDefinition.steel.assetKey],
+        ["16,16", BlockDefinition.aluminum.assetKey]
+    ])
+    for (const block of blocks) {
+        const key = `${block.localPos.x},${block.localPos.y}`
+        if (expected.get(key) !== block.blockType.assetKey) return false
+        expected.delete(key)
+    }
+    if (expected.size !== 0) return false
+    const topRight = blocks.find(block => block.localPos.x === 16 && block.localPos.y === -16)
+    const bottomCenter = blocks.find(block => block.localPos.x === 0 && block.localPos.y === 16)
+    return topRight?.modularParts?.some(part => part.assetKey === PART_DISH_NAME) === true &&
+        bottomCenter?.modularParts?.some(part => part.assetKey === PART_CPU_NAME) === true
 }
 
 export function canContinueMining(
