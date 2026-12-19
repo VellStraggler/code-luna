@@ -120,12 +120,12 @@ export const RESOURCE_TRANSFER_AMOUNT = 0.1
 export const BATTERY_SIZE = 10
 export const ENERGY_USE_MULT = 0.0001
 export const ENERGY_MS_PER_WHEEL = 0.0005 
-export const LASER_ENERGY_USE = 0.25
+export const LASER_ENERGY_USE = 0.1
 export const CAMERA_SCAN_ENERGY_USE = LASER_ENERGY_USE / 2
 export const CAMERA_SCAN_RADIUS = BLOCK_RES * 15
 
 // Laser combat
-export const LASER_DAMAGE = 1
+export const LASER_DAMAGE = 25
 export const LASER_SPEED = 400
 export const LASER_LIFE = 2
 

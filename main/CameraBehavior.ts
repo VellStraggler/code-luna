@@ -41,15 +41,6 @@ export function worldToStaticScreenPosition(
     )
 }
 
-export function isOutsideWorldCircle(
-    position: XY,
-    circleCenter: XY,
-    radius: number,
-    objectRadius = 0
-): boolean {
-    return Math.hypot(position.x - circleCenter.x, position.y - circleCenter.y) > radius + objectRadius
-}
-
 export function staticScreenToObjectPosition(screenPosition: XY, zoom: number, viewport: XY): XY {
     return xy(
         viewport.x / 2 + (screenPosition.x - viewport.x / 2) / zoom,

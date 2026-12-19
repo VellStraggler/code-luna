@@ -48,7 +48,6 @@ import { shouldAttemptSpatialSound, spatialSoundVolume } from './main/SpatialAud
 import { moonOverlayAlpha } from './main/MoonOverlay'
 import {
     cameraFollowOffset,
-    isOutsideWorldCircle,
     staticScreenToObjectPosition,
     transitionCameraToFollowTarget,
     worldToStaticScreenPosition
@@ -199,7 +198,8 @@ export default class MainScene extends Phaser.Scene {
         if (this.physics.world.debugGraphic != undefined)
         this.uiCamera.ignore(this.physics.world.debugGraphic) // no hitboxes double-rendered
         this.worldLayer = this.add.layer()
-        this.spaceLayer = this.add.layer().setDepth(-102)
+        this.spaceLayer = this.add.layer()
+        this.worldLayer.add(this.spaceLayer)
         this.staticLayer = this.add.layer().setDepth(Number.MAX_SAFE_INTEGER)
         this.uiCamera.ignore([this.worldLayer, this.spaceLayer])
         this.robotVisualLayer = this.add.layer().setDepth(BLOCK_DEPTH + 1)
@@ -222,13 +222,14 @@ export default class MainScene extends Phaser.Scene {
         camera.ignore(uiLayer)
 
         this.createGround()
+        this.spaceLayer.setDepth(this.ground.depth - 0.5)
 
         const start = startingPositions(
             this.ground.getBounds(), DEBUG_MODE,
             this.textures.get(ImageAssets.misc.structureBase.key).get().height, this.isSandbox
         )
         this.createPlayer(start.player.x, start.player.y)
-        this.createSpaceStars(start.player)
+        this.createSpaceStars()
         this.createEarthOnMap(start.player)
         this.updateStaticSpaceObjects()
         const clearAreas = [start.base, start.player]
@@ -480,20 +481,12 @@ export default class MainScene extends Phaser.Scene {
         this.addWorldObject(this.moonOverlay)
     }
 
-    private createSpaceStars(cameraCenter: XY) {
+    private createSpaceStars() {
         const random = new Phaser.Math.RandomDataGenerator(["code-luna-stars"])
         const zoom = GameConstants.game.minCameraZoom
-        const worldCenter = worldToStaticScreenPosition(
-            xy(this.worldCircle.x, this.worldCircle.y), cameraCenter, zoom, WINDOW
-        )
-        const worldRadius = this.worldCircle.radius * zoom
         for (let index = 0; index < 300; index++) {
-            let screenPosition: XY
-            let screenRadius: number
-            do {
-                screenPosition = xy(random.frac() * WINDOW.x, random.frac() * WINDOW.y)
-                screenRadius = (4 + random.frac() * 7) * zoom
-            } while (!isOutsideWorldCircle(screenPosition, worldCenter, worldRadius, screenRadius))
+            const screenPosition = xy(random.frac() * WINDOW.x, random.frac() * WINDOW.y)
+            const screenRadius = (4 + random.frac() * 7) * zoom
             const star = this.add.circle(
                 screenPosition.x,
                 screenPosition.y,

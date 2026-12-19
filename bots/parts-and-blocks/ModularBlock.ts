@@ -1,5 +1,18 @@
 import {XY, xy} from "../../main/XY"
-import { BLOCK_DEPTH, BLOCK_FRESHNESS_MS, BLOCK_FRESHNESS_START_WHITENESS, BLOCK_RES, DEFAULT_DRAG, DIRECTION_OFFSETS, FRAME_TIME_MS, MAX_SPEED, PART_CPU_NAME, PART_DRILL_NAME, STARTING_GAS_PER_ITEM } from "../../main/constants";
+import {
+    BLOCK_DEPTH,
+    BLOCK_FRESHNESS_MS,
+    BLOCK_FRESHNESS_START_WHITENESS,
+    BLOCK_RES,
+    DEFAULT_DRAG,
+    DIRECTION_OFFSETS,
+    FRAME_TIME_MS,
+    LASER_DAMAGE,
+    MAX_SPEED,
+    PART_CPU_NAME,
+    PART_DRILL_NAME,
+    STARTING_GAS_PER_ITEM
+} from "../../main/constants";
 import { ModularPart } from "./ModularPart";
 import { BlockDefinition } from "./BlockDefinition";
 import MainScene from "../../CodeLuna";
@@ -260,11 +273,11 @@ export default class ModularBlock extends BaseGameItem {
         }
     }
 
-    /** Strength sets the 1-damage laser hit count (minimum one).
+    /** Strength sets the number of laser hits to break the block.
      * Block and part redness tracks health lost; detaching resets health and tint.
      */
     get maxHP() {
-        return Math.max(1, this.blockType.strength)
+        return Math.max(1, this.blockType.strength) * LASER_DAMAGE
     }
 
     resetHP() {

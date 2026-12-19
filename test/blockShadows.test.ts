@@ -66,7 +66,8 @@ import GameConstants, {
     BLOCK_FRESHNESS_MS,
     BOX_SHADOW_CORNER_OFFSET,
     DRILL_DEPTH,
-    ENERGY_MS_PER_WHEEL
+    ENERGY_MS_PER_WHEEL,
+    LASER_DAMAGE
 } from "../main/constants"
 import MyColors from "../main/MyColors"
 import { xy } from "../main/XY"
@@ -136,6 +137,27 @@ import { Physics } from "phaser"
 const PhaserImage = Physics.Arcade.Image
 
 describe("block shadows", () => {
+    it("preserves each block type's laser hit count", () => {
+        const { scene } = createScene()
+        const blockTypes = [
+            BlockDefinition.aluminum,
+            BlockDefinition.steel,
+            BlockDefinition.wheel,
+            BlockDefinition.frame,
+            BlockDefinition.storage,
+            BlockDefinition.tread,
+            BlockDefinition.factory,
+            BlockDefinition.sleek,
+            BlockDefinition.unknown
+        ]
+
+        for (const blockType of blockTypes) {
+            const block = new ModularBlock(scene, xy(), blockType, { getPosition: () => xy() } as any)
+            expect(block.hp).toBe(block.maxHP)
+            expect(Math.ceil(block.maxHP / LASER_DAMAGE)).toBe(Math.max(1, blockType.strength))
+        }
+    })
+
     it("separates gas and stone drops while preserving their amounts", () => {
         const { scene } = createScene()
         scene.resourceDrops = []

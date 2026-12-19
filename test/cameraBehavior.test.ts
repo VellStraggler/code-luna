@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
 import {
     cameraFollowOffset,
-    isOutsideWorldCircle,
     staticScreenToObjectPosition,
     transitionCameraToFollowTarget,
     worldToStaticScreenPosition
@@ -53,10 +52,5 @@ describe("camera behavior", () => {
 
     it("converts fixed screen positions to zoom-correct object positions", () => {
         expect(staticScreenToObjectPosition(xy(600, 100), 0.1, WINDOW)).toEqual(xy(2400, -1700))
-    })
-
-    it("keeps background stars outside the map circle at the reference zoom", () => {
-        expect(isOutsideWorldCircle(xy(700, 300), xy(400, 300), 250, 24)).toBe(true)
-        expect(isOutsideWorldCircle(xy(650, 300), xy(400, 300), 250, 24)).toBe(false)
     })
 })
