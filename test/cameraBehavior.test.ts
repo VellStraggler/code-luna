@@ -1,14 +1,33 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import {
     cameraFollowOffset,
     isOutsideWorldCircle,
     staticScreenToObjectPosition,
+    transitionCameraToFollowTarget,
     worldToStaticScreenPosition
 } from "../main/CameraBehavior"
 import { CAMERA_FOLLOW_OFFSET, WINDOW } from "../main/constants"
 import { xy } from "../main/XY"
 
 describe("camera behavior", () => {
+    it("pan-transitions to the follow target before starting follow", () => {
+        let complete = () => {}
+        const camera = {
+            once: vi.fn((event: string, callback: () => void) => {
+                expect(event).toBe("camerapancomplete")
+                complete = callback
+            }),
+            pan: vi.fn()
+        }
+        const onComplete = vi.fn()
+
+        transitionCameraToFollowTarget(camera, xy(120, 240), 500, onComplete)
+
+        expect(camera.pan).toHaveBeenCalledWith(120, 240, 500, "Sine.easeInOut", true)
+        complete()
+        expect(onComplete).toHaveBeenCalledOnce()
+    })
+
     it("offsets the view ahead of horizontal and vertical movement", () => {
         expect(cameraFollowOffset(1, 0)).toEqual(xy(-CAMERA_FOLLOW_OFFSET, 0))
         expect(cameraFollowOffset(0, 1)).toEqual(xy(0, -CAMERA_FOLLOW_OFFSET))

@@ -9,7 +9,12 @@ vi.mock("../main/HPImage", () => ({
         texture = { key: "player" }
         frame = { cutWidth: 16, cutHeight: 16 }
         scene: unknown
-        constructor(scene: unknown, x: number, y: number) { this.scene = scene; this.x = x; this.y = y }
+        constructor(scene: any, x: number, y: number) {
+            this.scene = scene
+            this.x = x
+            this.y = y
+            scene.addWorldObject(this)
+        }
         setScale() { return this }
         setSize() { return this }
         setDrag() { return this }
@@ -25,7 +30,8 @@ describe("player depth", () => {
     it("sorts with robot block layers at its current world y", () => {
         const scene: any = {
             textures: { exists: () => true },
-            robotVisualLayer: { add: vi.fn() },
+            addWorldObject: vi.fn(),
+            robotVisualLayer: { add: vi.fn(), queueDepthSort: vi.fn() },
             cameras: { main: { centerOn: vi.fn(), startFollow: vi.fn() } }
         }
         const player = new Player(scene, 10, 200, "player")
@@ -40,5 +46,22 @@ describe("player depth", () => {
         expect(player.depth).toBe(-30)
         player.setPosition(20, 350)
         expect(player.depth).toBe(350)
+    })
+
+    it("sorts by y-level within the robot visual layer", () => {
+        const scene: any = {
+            textures: { exists: () => true },
+            addWorldObject: vi.fn(),
+            robotVisualLayer: { add: vi.fn(), queueDepthSort: vi.fn() },
+            cameras: { main: { centerOn: vi.fn(), startFollow: vi.fn() } }
+        }
+        const player = new Player(scene, 10, 200, "player")
+
+        expect(player.depth).toBe(200)
+
+        player.setPosition(10, 400)
+
+        expect(player.depth).toBe(400)
+        expect(scene.robotVisualLayer.queueDepthSort).toHaveBeenCalled()
     })
 })

@@ -75,6 +75,7 @@ export default class Player extends HPImage {
 
     updateDepth() {
         setDrawDepthFromY(this)
+        this.scene.robotVisualLayer?.queueDepthSort()
     }
 
     override setTexture(key: string) {

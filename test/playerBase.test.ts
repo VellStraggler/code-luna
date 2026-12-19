@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from "vitest"
 vi.mock("phaser", () => ({}))
 vi.mock("../main/HPImage", () => ({
     default: class {
+        scene: unknown
+        constructor(scene: unknown) { this.scene = scene }
         setImmovable() { return this }
         setDepth() { return this }
         setPosition() { return this }
@@ -29,6 +31,7 @@ describe("base zone visual", () => {
         const scene: any = {
             add: { ellipse: vi.fn(() => visual), circle: vi.fn(() => zone) },
             addWorldObject: vi.fn(),
+            robotVisualLayer: { add: vi.fn(), queueDepthSort: vi.fn() },
             uiCamera: { ignore: vi.fn() },
             physics: { add: { existing: vi.fn(), overlap: vi.fn() } }
         }

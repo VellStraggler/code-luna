@@ -35,6 +35,9 @@ describe("asset loading", () => {
             ImageAssets.tools.welder.key, "/game/assets/tools/weld-tool.png"
         )
         expect(loader.image).toHaveBeenCalledWith(
+            ImageAssets.tools.welderHeld.key, "/game/assets/tools/weld-tool-held.png"
+        )
+        expect(loader.image).toHaveBeenCalledWith(
             ImageAssets.tools.closedBook.key, "/game/assets/tools/closed-book.png"
         )
         expect(loader.image).toHaveBeenCalledWith(

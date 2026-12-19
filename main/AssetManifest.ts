@@ -38,7 +38,8 @@ export const ImageAssets = {
         closedBook: { key: "tools/closed-book" },
         laser: { key: "tools/laser-tool" },
         openBook: { key: "tools/open-book" },
-        welder: { key: "tools/weld-tool" }
+        welder: { key: "tools/weld-tool" },
+        welderHeld: { key: "tools/weld-tool-held" }
     },
     effects: {
         boxShadow: { key: "effects/box-shadow" },

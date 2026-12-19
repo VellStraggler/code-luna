@@ -22,11 +22,21 @@ import { ImageAssets } from "../main/AssetManifest"
 afterEach(() => vi.unstubAllGlobals())
 
 function createToolbar() {
-    const images: { texture: string, setTexture: (texture: string) => unknown }[] = []
+    const images: {
+        texture: string,
+        originX: number,
+        originY: number,
+        setTexture: (texture: string) => unknown
+    }[] = []
     const object = (x = 0, y = 0) => {
         const obj: any = { x, y, width: 20, height: 20 }
         for (const method of ["setStrokeStyle", "setInteractive", "setScrollFactor", "setDepth", "on",
-            "setScale", "setVisible", "setOrigin"]) obj[method] = () => obj
+            "setScale", "setVisible"]) obj[method] = () => obj
+        obj.setOrigin = (originX: number, originY: number) => {
+            obj.originX = originX
+            obj.originY = originY
+            return obj
+        }
         obj.setPosition = (nextX: number, nextY: number) => {
             obj.x = nextX
             obj.y = nextY
@@ -71,6 +81,67 @@ function createToolbar() {
 }
 
 describe("handbook toolbar", () => {
+    it("renders the plus and minus controls as non-button text", () => {
+        const gui: any = Object.create(GUI.prototype)
+        const elements: any[] = []
+        const createElement = (tag: string) => {
+            const element: any = {
+                tag,
+                style: {},
+                listeners: {},
+                append: vi.fn(),
+                addEventListener(name: string, callback: (...args: any[]) => void) {
+                    this.listeners[name] = callback
+                },
+                blur: vi.fn()
+            }
+            elements.push(element)
+            return element
+        }
+        vi.stubGlobal("document", { createElement })
+        gui.robotStatsContent = { append: vi.fn() }
+        gui.robotStatValues = new Map()
+        gui.robotOfCPU = {}
+        gui.scene = { time: { now: 100 } }
+        gui.transferRobotResource = vi.fn()
+
+        gui.appendHTMLResourceRow("storedStone", "icons/lunestone")
+
+        const plus = elements[3]
+        const minus = elements[4]
+        const event = { preventDefault: vi.fn(), stopPropagation: vi.fn() }
+        expect(plus.tag).toBe("span")
+        expect(minus.tag).toBe("span")
+        expect(plus.tabIndex).toBeUndefined()
+        expect(minus.tabIndex).toBeUndefined()
+        plus.listeners.pointerdown(event)
+        minus.listeners.pointerdown(event)
+
+        expect(event.preventDefault).not.toHaveBeenCalled()
+        expect(event.stopPropagation).toHaveBeenCalledTimes(2)
+    })
+
+    it("uses the held weld texture with its top-right corner at the pointer", () => {
+        const { gui, scene } = createToolbar()
+        const weldButton = gui.playerTools.iconButtons[1]
+        const weldIcon = weldButton.getObjects()[1]
+        scene.input.activePointer.x = 120
+        scene.input.activePointer.y = 240
+        scene.player.playerState = PlayerState.holdingWelder
+
+        gui.updateToolPointer()
+
+        expect(weldIcon.texture).toBe(ImageAssets.tools.welderHeld.key)
+        expect([weldIcon.originX, weldIcon.originY]).toEqual([1, 0])
+        expect([weldIcon.x, weldIcon.y]).toEqual([120, 240])
+
+        scene.player.playerState = PlayerState.holdingNothing
+        gui.updateToolPointer()
+
+        expect(weldIcon.texture).toBe(ImageAssets.tools.welder.key)
+        expect([weldIcon.originX, weldIcon.originY]).toEqual([0.5, 0.5])
+    })
+
     it("moves the weld and factory icons to the pointer and restores them on deselection", () => {
         const { gui } = createToolbar()
         const weldButton = gui.playerTools.iconButtons[1]

@@ -1,6 +1,21 @@
 import { CAMERA_FOLLOW_OFFSET } from "./constants"
 import { xy, XY } from "./XY"
 
+type CameraTransition = {
+    once: (event: string, callback: () => void) => unknown
+    pan: (x: number, y: number, duration: number, ease: string, force: boolean) => unknown
+}
+
+export function transitionCameraToFollowTarget(
+    camera: CameraTransition,
+    target: XY,
+    duration: number,
+    onComplete: () => void
+) {
+    camera.once("camerapancomplete", onComplete)
+    camera.pan(target.x, target.y, duration, "Sine.easeInOut", true)
+}
+
 export function cameraFollowOffset(
     velocityX: number,
     velocityY: number,

@@ -150,8 +150,9 @@ export class UIIconButton {
             this.select()
         }
     }
-    setIcon(newIcon: string) {
+    setIcon(newIcon: string, originX = 0.5, originY = 0.5) {
         this.icon.setTexture(newIcon)
+        this.icon.setOrigin(originX, originY)
     }
 
     select() {

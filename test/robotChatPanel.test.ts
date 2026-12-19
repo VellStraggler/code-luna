@@ -53,6 +53,8 @@ describe("robot chat panel", () => {
         const messages = nodes[4]
         const filterInput = nodes[5]
 
+        expect(toggle.tag).toBe("span")
+        expect(toggle.tabIndex).toBeUndefined()
         expect(filterInput.value).toBe("hint")
         expect(toggle.getAttribute("aria-expanded")).toBe("false")
         chat.print("Robot status update")

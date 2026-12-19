@@ -16,6 +16,8 @@ export default class PlayerBase extends HPImage {
         super(scene, x, y, ImageAssets.misc.structureBase.key)
         this.setImmovable(true)
         setDrawDepthFromY(this)
+        scene.robotVisualLayer.add(this)
+        scene.robotVisualLayer.queueDepthSort()
         this.zoneVisual = scene.add.ellipse(x, y + BASE_ZONE_VISUAL_OFFSET_Y, BASE_ZONE_RADIUS * 3, BASE_ZONE_RADIUS * 2.2, MyColors.blue, 0.15)
             .setDepth(SHADOW_DEPTH - 1)
         scene.addWorldObject(this.zoneVisual)
@@ -29,6 +31,7 @@ export default class PlayerBase extends HPImage {
     override setPosition(x: number, y: number) {
         super.setPosition(x, y)
         setDrawDepthFromY(this, y)
+        this.scene.robotVisualLayer?.queueDepthSort()
         this.zoneVisual?.setPosition(x, y + BASE_ZONE_VISUAL_OFFSET_Y)
         this.zone?.setPosition(x, y)
         const body = this.zone?.body as Phaser.Physics.Arcade.StaticBody | undefined

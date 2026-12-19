@@ -50,6 +50,7 @@ import {
     cameraFollowOffset,
     isOutsideWorldCircle,
     staticScreenToObjectPosition,
+    transitionCameraToFollowTarget,
     worldToStaticScreenPosition
 } from './main/CameraBehavior'
 import { ImageAssets, SoundAssets, type SoundAssetKey } from './main/AssetManifest'
@@ -355,8 +356,13 @@ export default class MainScene extends Phaser.Scene {
         this.isIntro = false
         this.cameraFollowOffset = xy()
         this.cameras.main.setFollowOffset(0, 0)
-        this.cameras.main.startFollow(
-            this.player, false, CAMERA_FOLLOW_LERP, CAMERA_FOLLOW_LERP
+        transitionCameraToFollowTarget(
+            this.cameras.main,
+            xy(this.player.x, this.player.y),
+            GameConstants.game.introCameraPanDurationMs,
+            () => this.cameras.main.startFollow(
+                this.player, false, CAMERA_FOLLOW_LERP, CAMERA_FOLLOW_LERP
+            )
         )
         this.GUI.isSuppressed = false
         this.GUI.setPaused(false)

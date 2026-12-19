@@ -7,10 +7,12 @@ vi.mock("../main/HPImage", () => ({
         y: number
         depth = 0
 
-        constructor(_scene: unknown, x: number, y: number) {
+        constructor(scene: unknown, x: number, y: number) {
             this.x = x
             this.y = y
+            this.scene = scene
         }
+        scene: unknown
 
         setImmovable() { return this }
         setDepth(depth: number) { this.depth = depth; return this }
@@ -47,10 +49,13 @@ describe("player base draw depth", () => {
             uiCamera: { ignore: vi.fn() },
             physics: {
                 add: { existing: vi.fn(() => { zone.body = body }) }
-            }
+            },
+            robotVisualLayer: { add: vi.fn(), queueDepthSort: vi.fn() }
         }
 
         const base = new PlayerBase(scene, 100, 300)
+        expect(scene.robotVisualLayer.add).toHaveBeenCalledWith(base)
+        expect(scene.robotVisualLayer.queueDepthSort).toHaveBeenCalled()
         expect(base.depth).toBe(300)
 
         base.setPosition(120, 420)

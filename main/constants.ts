@@ -72,7 +72,7 @@ export const CHAT_PANEL_SCROLL_LINES = 3
 export const RESOURCE_DROP_ATTRACT_RANGE_METERS = 5
 export const RESOURCE_DROP_SPEED = 70
 export const RESOURCE_DROP_LIFETIME_MS = 3 * 60 * 1000
-export const CAMERA_FOLLOW_OFFSET = 100
+export const CAMERA_FOLLOW_OFFSET = 50
 export const CAMERA_FOLLOW_LERP = 0.025
 export const HINTS_STORAGE_KEY = "code-luna-hints-v2"
 
@@ -240,6 +240,7 @@ export default class GameConstants {
         uiCameraZoom: 1,
         introMoonViewDurationMs: 500,
         introZoomDurationMs: 4000,
+        introCameraPanDurationMs: 500,
         introBasePauseDurationMs: 2000,
         introWalkOutDurationMs: 500,
         introExitPauseDurationMs: 2000,

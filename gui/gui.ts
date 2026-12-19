@@ -511,8 +511,13 @@ export default class GUI {
         const welderButton = this.playerTools.iconButtons[1]
         const factoryButton = this.playerTools.iconButtons[2]
 
-        if (state === PlayerState.holdingWelder) welderButton.followPointer(pointer.x, pointer.y)
-        else welderButton.restoreIcon()
+        if (state === PlayerState.holdingWelder) {
+            welderButton.setIcon(ImageAssets.tools.welderHeld.key, 1, 0)
+            welderButton.followPointer(pointer.x, pointer.y)
+        } else {
+            welderButton.setIcon(ImageAssets.tools.welder.key)
+            welderButton.restoreIcon()
+        }
         if (state === PlayerState.holdingFactoryBlock) factoryButton.followPointer(pointer.x, pointer.y)
         else factoryButton.restoreIcon()
 
@@ -589,7 +594,7 @@ export default class GUI {
             .html-monitor button { color:${MyColors.toCssHex(MyColors.white)};font:inherit; }
             .html-monitor .monitor-launch { margin-top:10px; }
             .html-monitor .monitor-launch-row { display:flex;gap:6px;align-items:center;margin-top:5px; }
-            .html-monitor .monitor-small-button { min-width:18px;min-height:18px;padding:0 2px;background:${MyColors.toCssHex(MyColors.darkGreen)};border:1px solid ${MyColors.toCssHex(MyColors.white)};cursor:pointer; }
+            .html-monitor .monitor-small-button { display:inline-block;min-width:18px;min-height:18px;padding:0 2px;background:${MyColors.toCssHex(MyColors.darkGreen)};border:1px solid ${MyColors.toCssHex(MyColors.white)};font:inherit;text-align:center;cursor:pointer;user-select:none; }
             .html-monitor .monitor-stats { font-size:12px;line-height:1.25; }
             .html-monitor .monitor-stat-row { display:flex;align-items:center;gap:4px;min-height:${TEXT_SPACING}px;white-space:nowrap; }
             .html-monitor .monitor-stat-icon { width:16px;height:16px;object-fit:contain;image-rendering:pixelated; }
@@ -915,13 +920,11 @@ export default class GUI {
         image.alt = ""
         const value = document.createElement("span")
         value.className = "monitor-resource-value"
-        const makeTransferButton = (direction: 1 | -1, label: string) => {
-            const button = document.createElement("button")
-            button.type = "button"
-            button.className = "monitor-small-button"
-            button.textContent = label
-            button.addEventListener("pointerdown", event => {
-                event.preventDefault()
+        const makeTransferControl = (direction: 1 | -1, label: string) => {
+            const control = document.createElement("span")
+            control.className = "monitor-small-button"
+            control.textContent = label
+            control.addEventListener("pointerdown", event => {
                 event.stopPropagation()
                 const robot = this.robotOfCPU
                 if (!robot) return
@@ -932,13 +935,13 @@ export default class GUI {
                 }
                 this.transferRobotResource(robot, resource, direction)
             })
-            return button
+            return control
         }
         row.append(
             image,
             value,
-            makeTransferButton(1, "+"),
-            makeTransferButton(-1, "\u2212")
+            makeTransferControl(1, "+"),
+            makeTransferControl(-1, "\u2212")
         )
         this.robotStatsContent.append(row)
         this.robotStatValues.set(resource, value)

@@ -19,7 +19,7 @@ export default class RobotChatPanel {
     readonly element: HTMLElement
     private readonly header: HTMLDivElement
     private readonly title: HTMLSpanElement
-    private readonly toggle: HTMLButtonElement
+    private readonly toggle: HTMLSpanElement
     private readonly messages: HTMLDivElement
     private readonly filterRow: HTMLDivElement
     private readonly filterInput: HTMLInputElement
@@ -73,9 +73,7 @@ export default class RobotChatPanel {
             fontWeight: "bold",
             paddingBottom: "0"
         })
-        this.toggle = document.createElement("button")
-        this.toggle.type = "button"
-        this.toggle.setAttribute("aria-label", GameConstants.text.robotChatTitle)
+        this.toggle = document.createElement("span")
         Object.assign(this.toggle.style, {
             padding: "0",
             border: "0",
