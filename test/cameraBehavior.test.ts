@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest"
-import { cameraFollowOffset, worldToStaticScreenPosition } from "../main/CameraBehavior"
+import {
+    cameraFollowOffset,
+    isOutsideWorldCircle,
+    staticScreenToObjectPosition,
+    worldToStaticScreenPosition
+} from "../main/CameraBehavior"
 import { CAMERA_FOLLOW_OFFSET, WINDOW } from "../main/constants"
 import { xy } from "../main/XY"
 
@@ -8,6 +13,11 @@ describe("camera behavior", () => {
         expect(cameraFollowOffset(1, 0)).toEqual(xy(-CAMERA_FOLLOW_OFFSET, 0))
         expect(cameraFollowOffset(0, 1)).toEqual(xy(0, -CAMERA_FOLLOW_OFFSET))
         expect(cameraFollowOffset(0, 0)).toEqual(xy())
+    })
+
+    it("keeps the previous offset after movement stops", () => {
+        const movingOffset = cameraFollowOffset(1, 0)
+        expect(cameraFollowOffset(0, 0, movingOffset)).toEqual(movingOffset)
     })
 
     it("keeps diagonal follow offset at the configured distance", () => {
@@ -20,5 +30,14 @@ describe("camera behavior", () => {
         expect(worldToStaticScreenPosition(
             xy(1100, 1900), xy(1000, 2000), 0.1, WINDOW
         )).toEqual(xy(WINDOW.x / 2 + 10, WINDOW.y / 2 - 10))
+    })
+
+    it("converts fixed screen positions to zoom-correct object positions", () => {
+        expect(staticScreenToObjectPosition(xy(600, 100), 0.1, WINDOW)).toEqual(xy(2400, -1700))
+    })
+
+    it("keeps background stars outside the map circle at the reference zoom", () => {
+        expect(isOutsideWorldCircle(xy(700, 300), xy(400, 300), 250, 24)).toBe(true)
+        expect(isOutsideWorldCircle(xy(650, 300), xy(400, 300), 250, 24)).toBe(false)
     })
 })

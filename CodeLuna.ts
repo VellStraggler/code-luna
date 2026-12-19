@@ -7,7 +7,11 @@ import Player from "./player/Player"
 import PlayerBase from "./player/PlayerBase"
 import GUI from "./gui/gui"
 import HPImage from './main/HPImage'
-import GameConstants, { WINDOW, LASER_TEST_MS, FRAME_TIME_MS, GAME_SPEED, MINING_RATE_MS, GAS_MINE_RATE, STONE_MINE_RATE, BLOCK_DEPTH, BLOCK_RES, TELEPORT_RANGE, SANDBOX_GAME_SPEEDS, CAMERA_SCAN_RADIUS } from './main/constants'
+import GameConstants, {
+    WINDOW, LASER_TEST_MS, FRAME_TIME_MS, GAME_SPEED, MINING_RATE_MS, GAS_MINE_RATE,
+    STONE_MINE_RATE, BLOCK_DEPTH, BLOCK_RES, TELEPORT_RANGE, SANDBOX_GAME_SPEEDS,
+    CAMERA_SCAN_RADIUS, CAMERA_FOLLOW_LERP
+} from './main/constants'
 import IGameFighter from './bots/contracts/IGameFighter'
 import { XY, xy } from './main/XY'
 import LaserShot from './bots/LaserShot'
@@ -42,7 +46,12 @@ import {
 import { clampPointToCircle, type CircularWorldBounds } from './main/WorldBoundary'
 import { shouldAttemptSpatialSound, spatialSoundVolume } from './main/SpatialAudio'
 import { moonOverlayAlpha } from './main/MoonOverlay'
-import { cameraFollowOffset, worldToStaticScreenPosition } from './main/CameraBehavior'
+import {
+    cameraFollowOffset,
+    isOutsideWorldCircle,
+    staticScreenToObjectPosition,
+    worldToStaticScreenPosition
+} from './main/CameraBehavior'
 import { ImageAssets, SoundAssets, type SoundAssetKey } from './main/AssetManifest'
 import type { ResourceDropTexture } from './main/ResourceDrop'
 import ScannedObject, { objectsWithinRadius } from './main/ScannedObject'
@@ -83,6 +92,7 @@ export default class MainScene extends Phaser.Scene {
         scaleX: number
         scaleY: number
     }[] = []
+    private cameraFollowOffset = xy()
     private playerCollisionBodies = new Map<Phaser.Physics.Arcade.Body, boolean>()
 
     private controls!: Controls
@@ -141,6 +151,7 @@ export default class MainScene extends Phaser.Scene {
         this.resourceDrops.length = 0
         this.playerCollisionBodies.clear()
         this.staticSpaceObjects = []
+        this.cameraFollowOffset = xy()
         this.prevFrameTime = 0
         this.prevShotTime = 0
         this.lastRobotSave = 0
@@ -187,9 +198,8 @@ export default class MainScene extends Phaser.Scene {
         if (this.physics.world.debugGraphic != undefined)
         this.uiCamera.ignore(this.physics.world.debugGraphic) // no hitboxes double-rendered
         this.worldLayer = this.add.layer()
-        this.staticLayer = this.add.layer().setDepth(-102)
-        this.spaceLayer = this.add.layer()
-        this.staticLayer.add(this.spaceLayer)
+        this.spaceLayer = this.add.layer().setDepth(-102)
+        this.staticLayer = this.add.layer().setDepth(Number.MAX_SAFE_INTEGER)
         this.uiCamera.ignore([this.worldLayer, this.spaceLayer])
         this.robotVisualLayer = this.add.layer().setDepth(BLOCK_DEPTH + 1)
         this.worldLayer.add(this.robotVisualLayer)
@@ -304,6 +314,10 @@ export default class MainScene extends Phaser.Scene {
         this.player.setVelocity(0, 0)
 
         const camera = this.cameras.main
+        this.cameraFollowOffset = xy()
+        camera.stopFollow()
+        camera.setFollowOffset(0, 0)
+        camera.centerOn(this.player.x, this.player.y)
         camera.setZoom(GameConstants.game.minCameraZoom)
         this.time.delayedCall(GameConstants.game.introMoonViewDurationMs, () => {
             camera.zoomTo(
@@ -339,6 +353,11 @@ export default class MainScene extends Phaser.Scene {
         this.controls.clearInput()
         this.controls.setMobileControlsDisabled(false)
         this.isIntro = false
+        this.cameraFollowOffset = xy()
+        this.cameras.main.setFollowOffset(0, 0)
+        this.cameras.main.startFollow(
+            this.player, false, CAMERA_FOLLOW_LERP, CAMERA_FOLLOW_LERP
+        )
         this.GUI.isSuppressed = false
         this.GUI.setPaused(false)
         this.GUI.selectToolbarItem(3)
@@ -457,21 +476,26 @@ export default class MainScene extends Phaser.Scene {
 
     private createSpaceStars(cameraCenter: XY) {
         const random = new Phaser.Math.RandomDataGenerator(["code-luna-stars"])
-        const extent = this.worldCircle.radius +
-            Math.max(WINDOW.x, WINDOW.y) / (2 * GameConstants.game.minCameraZoom)
+        const zoom = GameConstants.game.minCameraZoom
+        const worldCenter = worldToStaticScreenPosition(
+            xy(this.worldCircle.x, this.worldCircle.y), cameraCenter, zoom, WINDOW
+        )
+        const worldRadius = this.worldCircle.radius * zoom
         for (let index = 0; index < 300; index++) {
-            const worldPosition = xy(
-                this.worldCircle.x + (random.frac() * 2 - 1) * extent,
-                this.worldCircle.y + (random.frac() * 2 - 1) * extent
-            )
+            let screenPosition: XY
+            let screenRadius: number
+            do {
+                screenPosition = xy(random.frac() * WINDOW.x, random.frac() * WINDOW.y)
+                screenRadius = (4 + random.frac() * 7) * zoom
+            } while (!isOutsideWorldCircle(screenPosition, worldCenter, worldRadius, screenRadius))
             const star = this.add.circle(
-                worldPosition.x,
-                worldPosition.y,
-                4 + random.frac() * 7,
+                screenPosition.x,
+                screenPosition.y,
+                screenRadius / zoom,
                 MyColors.white,
                 0.6 + random.frac() * 0.4
             )
-            this.addSpaceLayerObject(star, worldPosition, cameraCenter)
+            this.addSpaceLayerObject(star, screenPosition)
         }
     }
 
@@ -479,33 +503,35 @@ export default class MainScene extends Phaser.Scene {
         const earthSize = 480
         const distance = this.worldCircle.radius + Math.hypot(earthSize / 2, earthSize / 2) + 40
         const worldPosition = xy(
-            this.worldCircle.x + distance / Math.sqrt(2) +
-                WINDOW.x * 0.1 / GameConstants.game.minCameraZoom,
+            this.worldCircle.x + distance / Math.sqrt(2),
             this.worldCircle.y - distance / Math.sqrt(2)
         )
+        const zoom = GameConstants.game.minCameraZoom
+        const screenPosition = worldToStaticScreenPosition(worldPosition, cameraCenter, zoom, WINDOW)
         const earth = this.add.image(
-            worldPosition.x,
-            worldPosition.y,
+            screenPosition.x,
+            screenPosition.y,
             ImageAssets.misc.earth.key
         ).setDisplaySize(earthSize, earthSize)
-        this.addSpaceLayerObject(earth, worldPosition, cameraCenter)
+            .setScrollFactor(0)
+            .setDepth(this.ground.depth - 0.5)
+        this.addWorldObject(earth)
+        this.trackStaticSpaceObject(earth, screenPosition)
     }
 
     private addSpaceLayerObject(
         object: SpaceLayerObject,
-        worldPosition: XY,
-        cameraCenter: XY
+        screenPosition: XY
     ) {
         object.setScrollFactor(0)
         this.spaceLayer.add(object)
+        this.trackStaticSpaceObject(object, screenPosition)
+    }
+
+    private trackStaticSpaceObject(object: SpaceLayerObject, screenPosition: XY) {
         this.staticSpaceObjects.push({
             object,
-            screenPosition: worldToStaticScreenPosition(
-                worldPosition,
-                cameraCenter,
-                GameConstants.game.minCameraZoom,
-                WINDOW
-            ),
+            screenPosition,
             scaleX: object.scaleX,
             scaleY: object.scaleY
         })
@@ -515,7 +541,8 @@ export default class MainScene extends Phaser.Scene {
         const zoom = this.cameras.main.zoom
         const scale = GameConstants.game.minCameraZoom / zoom
         for (const { object, screenPosition, scaleX, scaleY } of this.staticSpaceObjects) {
-            object.setPosition(screenPosition.x / zoom, screenPosition.y / zoom)
+            const objectPosition = staticScreenToObjectPosition(screenPosition, zoom, WINDOW)
+            object.setPosition(objectPosition.x, objectPosition.y)
             object.setScale(scaleX * scale, scaleY * scale)
         }
     }
@@ -771,9 +798,18 @@ export default class MainScene extends Phaser.Scene {
         const playerWalking = this.isIntro
             ? this.updateIntroMovement()
             : this.controls.updateMovement(GAME_SPEED)
-        const velocity = this.player.body?.velocity
-        const followOffset = cameraFollowOffset(velocity?.x ?? 0, velocity?.y ?? 0)
-        this.cameras.main.setFollowOffset(followOffset.x, followOffset.y)
+        if (this.isIntro) {
+            this.cameraFollowOffset = xy()
+            this.cameras.main.setFollowOffset(0, 0)
+        } else {
+            const velocity = this.player.body?.velocity
+            this.cameraFollowOffset = cameraFollowOffset(
+                velocity?.x ?? 0,
+                velocity?.y ?? 0,
+                this.cameraFollowOffset
+            )
+            this.cameras.main.setFollowOffset(this.cameraFollowOffset.x, this.cameraFollowOffset.y)
+        }
         this.updateSpatialSound(this.walkSound, this.player.getPosition())
         this.player.updateDepth()
         if (!this.isSandbox && !this.isIntro) {
