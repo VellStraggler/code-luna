@@ -42,6 +42,7 @@ import {
 import { clampPointToCircle, type CircularWorldBounds } from './main/WorldBoundary'
 import { shouldAttemptSpatialSound, spatialSoundVolume } from './main/SpatialAudio'
 import { moonOverlayAlpha } from './main/MoonOverlay'
+import { cameraFollowOffset, worldToStaticScreenPosition } from './main/CameraBehavior'
 import { ImageAssets, SoundAssets, type SoundAssetKey } from './main/AssetManifest'
 import type { ResourceDropTexture } from './main/ResourceDrop'
 import ScannedObject, { objectsWithinRadius } from './main/ScannedObject'
@@ -53,6 +54,8 @@ import { createSmokeBurst } from './main/SmokeEffect'
 document.body.style.backgroundColor = MyColors.toCssHex(MyColors.black)
 
 const DEBUG_MODE = import.meta.env.DEV && import.meta.env.VITE_GAME_DEBUG === "true"
+
+type SpaceLayerObject = Phaser.GameObjects.Arc | Phaser.GameObjects.Image
 
 export default class MainScene extends Phaser.Scene {
     player!: Player
@@ -71,7 +74,15 @@ export default class MainScene extends Phaser.Scene {
     GUI!: GUI
     uiCamera!: Phaser.Cameras.Scene2D.Camera
     worldLayer!: Phaser.GameObjects.Layer
+    staticLayer!: Phaser.GameObjects.Layer
+    private spaceLayer!: Phaser.GameObjects.Layer
     robotVisualLayer!: Phaser.GameObjects.Layer
+    private staticSpaceObjects: {
+        object: SpaceLayerObject
+        screenPosition: XY
+        scaleX: number
+        scaleY: number
+    }[] = []
     private playerCollisionBodies = new Map<Phaser.Physics.Arcade.Body, boolean>()
 
     private controls!: Controls
@@ -129,6 +140,7 @@ export default class MainScene extends Phaser.Scene {
         this.mineSites = []
         this.resourceDrops.length = 0
         this.playerCollisionBodies.clear()
+        this.staticSpaceObjects = []
         this.prevFrameTime = 0
         this.prevShotTime = 0
         this.lastRobotSave = 0
@@ -175,7 +187,10 @@ export default class MainScene extends Phaser.Scene {
         if (this.physics.world.debugGraphic != undefined)
         this.uiCamera.ignore(this.physics.world.debugGraphic) // no hitboxes double-rendered
         this.worldLayer = this.add.layer()
-        this.uiCamera.ignore(this.worldLayer)
+        this.staticLayer = this.add.layer().setDepth(-102)
+        this.spaceLayer = this.add.layer()
+        this.staticLayer.add(this.spaceLayer)
+        this.uiCamera.ignore([this.worldLayer, this.spaceLayer])
         this.robotVisualLayer = this.add.layer().setDepth(BLOCK_DEPTH + 1)
         this.worldLayer.add(this.robotVisualLayer)
         this.physics.world.on(Phaser.Physics.Arcade.Events.WORLD_STEP, () => {
@@ -191,7 +206,9 @@ export default class MainScene extends Phaser.Scene {
             this.isSandbox
         )
         this.GUI = new GUI(this, this.mainStats)
-        camera.ignore(this.GUI.getUILayer())
+        const uiLayer = this.GUI.getUILayer().setDepth(1)
+        this.staticLayer.add(uiLayer)
+        camera.ignore(uiLayer)
 
         this.createGround()
 
@@ -200,7 +217,9 @@ export default class MainScene extends Phaser.Scene {
             this.textures.get(ImageAssets.misc.structureBase.key).get().height, this.isSandbox
         )
         this.createPlayer(start.player.x, start.player.y)
-        this.createEarthOnMap()
+        this.createSpaceStars(start.player)
+        this.createEarthOnMap(start.player)
+        this.updateStaticSpaceObjects()
         const clearAreas = [start.base, start.player]
         if (DEBUG_MODE) clearAreas.push(xy(GameConstants.game.initialOreX, GameConstants.game.initialOreY))
         this.groundRocks = createGroundRocks(this, this.ground, clearAreas, this.worldCircle)
@@ -400,7 +419,6 @@ export default class MainScene extends Phaser.Scene {
         const boundary = this.add.circle(centerX, centerY, radius, MyColors.black)
             .setDepth(this.ground.depth - 1)
         this.addWorldObject(boundary)
-        this.createSpaceStars()
         randomizeGroundTiles(this, this.ground, this.worldCircle)
         this.ground.setVisible(false)
         const moonTextureKey = "moon-overlay"
@@ -437,32 +455,69 @@ export default class MainScene extends Phaser.Scene {
         this.addWorldObject(this.moonOverlay)
     }
 
-    private createSpaceStars() {
+    private createSpaceStars(cameraCenter: XY) {
         const random = new Phaser.Math.RandomDataGenerator(["code-luna-stars"])
         const extent = this.worldCircle.radius +
             Math.max(WINDOW.x, WINDOW.y) / (2 * GameConstants.game.minCameraZoom)
         for (let index = 0; index < 300; index++) {
-            const star = this.add.circle(
+            const worldPosition = xy(
                 this.worldCircle.x + (random.frac() * 2 - 1) * extent,
-                this.worldCircle.y + (random.frac() * 2 - 1) * extent,
+                this.worldCircle.y + (random.frac() * 2 - 1) * extent
+            )
+            const star = this.add.circle(
+                worldPosition.x,
+                worldPosition.y,
                 4 + random.frac() * 7,
                 MyColors.white,
                 0.6 + random.frac() * 0.4
-            ).setDepth(this.ground.depth - 2)
-            this.addWorldObject(star)
+            )
+            this.addSpaceLayerObject(star, worldPosition, cameraCenter)
         }
     }
 
-    private createEarthOnMap() {
+    private createEarthOnMap(cameraCenter: XY) {
         const earthSize = 480
         const distance = this.worldCircle.radius + Math.hypot(earthSize / 2, earthSize / 2) + 40
-        const earth = this.add.image(
+        const worldPosition = xy(
             this.worldCircle.x + distance / Math.sqrt(2) +
                 WINDOW.x * 0.1 / GameConstants.game.minCameraZoom,
-            this.worldCircle.y - distance / Math.sqrt(2),
+            this.worldCircle.y - distance / Math.sqrt(2)
+        )
+        const earth = this.add.image(
+            worldPosition.x,
+            worldPosition.y,
             ImageAssets.misc.earth.key
         ).setDisplaySize(earthSize, earthSize)
-        this.addWorldObject(earth)
+        this.addSpaceLayerObject(earth, worldPosition, cameraCenter)
+    }
+
+    private addSpaceLayerObject(
+        object: SpaceLayerObject,
+        worldPosition: XY,
+        cameraCenter: XY
+    ) {
+        object.setScrollFactor(0)
+        this.spaceLayer.add(object)
+        this.staticSpaceObjects.push({
+            object,
+            screenPosition: worldToStaticScreenPosition(
+                worldPosition,
+                cameraCenter,
+                GameConstants.game.minCameraZoom,
+                WINDOW
+            ),
+            scaleX: object.scaleX,
+            scaleY: object.scaleY
+        })
+    }
+
+    private updateStaticSpaceObjects() {
+        const zoom = this.cameras.main.zoom
+        const scale = GameConstants.game.minCameraZoom / zoom
+        for (const { object, screenPosition, scaleX, scaleY } of this.staticSpaceObjects) {
+            object.setPosition(screenPosition.x / zoom, screenPosition.y / zoom)
+            object.setScale(scaleX * scale, scaleY * scale)
+        }
     }
 
     playSpatialSound(key: SoundAssetKey, position: XY, fullVolume = 1): boolean {
@@ -706,6 +761,7 @@ export default class MainScene extends Phaser.Scene {
             GameConstants.game.moonOverlayFullOpacityZoom,
             GameConstants.game.moonOverlayStartZoom
         ))
+        this.updateStaticSpaceObjects()
         this.gameElapsedMs += scaledDelta
         if(this.gameElapsedMs > this.prevFrameTime + FRAME_TIME_MS) {
             this.animateScene = true
@@ -715,6 +771,9 @@ export default class MainScene extends Phaser.Scene {
         const playerWalking = this.isIntro
             ? this.updateIntroMovement()
             : this.controls.updateMovement(GAME_SPEED)
+        const velocity = this.player.body?.velocity
+        const followOffset = cameraFollowOffset(velocity?.x ?? 0, velocity?.y ?? 0)
+        this.cameras.main.setFollowOffset(followOffset.x, followOffset.y)
         this.updateSpatialSound(this.walkSound, this.player.getPosition())
         this.player.updateDepth()
         if (!this.isSandbox && !this.isIntro) {

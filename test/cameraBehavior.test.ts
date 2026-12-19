@@ -1,0 +1,24 @@
+import { describe, expect, it } from "vitest"
+import { cameraFollowOffset, worldToStaticScreenPosition } from "../main/CameraBehavior"
+import { CAMERA_FOLLOW_OFFSET, WINDOW } from "../main/constants"
+import { xy } from "../main/XY"
+
+describe("camera behavior", () => {
+    it("offsets the view ahead of horizontal and vertical movement", () => {
+        expect(cameraFollowOffset(1, 0)).toEqual(xy(-CAMERA_FOLLOW_OFFSET, 0))
+        expect(cameraFollowOffset(0, 1)).toEqual(xy(0, -CAMERA_FOLLOW_OFFSET))
+        expect(cameraFollowOffset(0, 0)).toEqual(xy())
+    })
+
+    it("keeps diagonal follow offset at the configured distance", () => {
+        const offset = cameraFollowOffset(1, 1)
+        expect(Math.hypot(offset.x, offset.y)).toBeCloseTo(CAMERA_FOLLOW_OFFSET)
+        expect(offset.x).toBeCloseTo(offset.y)
+    })
+
+    it("projects world positions onto the screen at the zoomed-out scale", () => {
+        expect(worldToStaticScreenPosition(
+            xy(1100, 1900), xy(1000, 2000), 0.1, WINDOW
+        )).toEqual(xy(WINDOW.x / 2 + 10, WINDOW.y / 2 - 10))
+    })
+})

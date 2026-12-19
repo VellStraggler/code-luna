@@ -73,6 +73,7 @@ export const RESOURCE_DROP_ATTRACT_RANGE_METERS = 5
 export const RESOURCE_DROP_SPEED = 70
 export const RESOURCE_DROP_LIFETIME_MS = 3 * 60 * 1000
 export const CAMERA_FOLLOW_OFFSET = 100
+export const CAMERA_FOLLOW_LERP = 0.08
 export const HINTS_STORAGE_KEY = "code-luna-hints-v2"
 
 // Movement and physics

@@ -1,6 +1,6 @@
 import CpuPart from "../bots/parts-and-blocks/CpuPart";
 import MainScene from "../CodeLuna";
-import GameConstants, { STARTING_HEALTH } from "../main/constants";
+import GameConstants, { CAMERA_FOLLOW_LERP, STARTING_HEALTH } from "../main/constants";
 import HPImage from "../main/HPImage";
 import { xy } from "../main/XY"
 import { ImageAssets, SoundAssets } from "../main/AssetManifest"
@@ -29,7 +29,9 @@ export default class Player extends HPImage {
         scene.robotVisualLayer.add(this)
         this.updateDepth()
 
-        scene.cameras.main.startFollow(this)
+        const camera = scene.cameras.main
+        camera.centerOn(x, y)
+        camera.startFollow(this, false, CAMERA_FOLLOW_LERP, CAMERA_FOLLOW_LERP)
     }
 
     override takeDamage(damageAmount: number) {

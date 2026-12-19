@@ -56,7 +56,7 @@ describe("player death", () => {
             playSpatialSound: vi.fn(),
             textures: { exists: () => true },
             robotVisualLayer: { add: vi.fn() },
-            cameras: { main: { startFollow: vi.fn() } }
+            cameras: { main: { centerOn: vi.fn(), startFollow: vi.fn() } }
         }
         const player = new Player(scene, 100, 200, "player")
 
@@ -80,7 +80,7 @@ describe("player death", () => {
             playSpatialSound: vi.fn(),
             textures: { exists: () => true },
             robotVisualLayer: { add: vi.fn() },
-            cameras: { main: { startFollow: vi.fn() } }
+            cameras: { main: { centerOn: vi.fn(), startFollow: vi.fn() } }
         }
         const player = new Player(scene, 100, 200, "player")
 

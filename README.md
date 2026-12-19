@@ -70,9 +70,6 @@ runaway programs.
 - Moon should fade in much sooner so that the user cannot easily see the whole map when fully zoomed out.
 - dropped items should be given a life span of 3 minutes. If they are not picked up by that point they are to be deleted from Phaser and the game.
 - in normal gameplay (not sandbox), 9 bots should be spawned on the edges of the map. 3 static bots, 3 wanderers, 2 fighters, and 1 medium fighter.
-- Add a filter to the chat that the user can type in. Should appear below the top bar when expanded, looking like `| filter: [__________] |`. This filters the chat to all messages that include that text, ignoring case. Default to filter to "hints"
-- stars and earth should be put on their own layer that does not move with the camera. Their positions should match where they are when the map is fully zoomed out. You could rename the uiLayer to the staticLayer with sublists uiLayer and spaceLayer.
-- camera should have more flowy movement and follow where the player is going. If the player moves right, the camera moves with acceleration and goes a little past so the player is more left-aligned than centered. Store this general camera offset as in constants as 100 to start, will tweak later. If the player moves diagonally, the offset should also be diagonal.
 - player should be able to create a base out of 8 blocks in this fashion: frame, skip, aluminum-with-radio-transmitter dish for row 1, aluminum, storage, aluminum for row 2, and aluminum, steel-with-cpu, aluminum for the bottom row. Make the check for whether a robot can become a base to simply be when it has only these specific 8 blocks.
 - shrink the clickable area of an open monitor button to only be the size of the white rectangle.
 - push speed currently matches the users walking speed. It should instead match driving speed if that robot were to be turned on.
